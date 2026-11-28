@@ -1,7 +1,10 @@
 {
-    "ID": "Portuguese (BR)",
+    "ID": "Português (BR)",
 
     "title.nomidi": "Nenhum MIDI carregado",
+
+    "watermark.playing": "Tocando agora",
+    "watermark.rendered": "Renderizado com Comet v{}",
 
     "menu.file": "Arquivo",
     "menu.file.open": "Abrir...",
@@ -12,7 +15,7 @@
 
     "menu.play": "Tocar",
     "menu.play.stop": "Parar",
-    "menu.play.unload": "Pare e descarrega",
+    "menu.play.unload": "Parar e descarregar",
 
     "menu.view": "Ver",
     "menu.view.counter": "Mostrar contador de notas",
@@ -43,6 +46,7 @@
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "Vai renderizar o MIDI atualmente carregado",
     "dialog.render.input.audio": "Incluir áudio",
+    "dialog.render.input.watermark": "Mostrar marca d'água",
 
     "dialog.render.output": "Saída",
     "dialog.render.output.format": "Formato",

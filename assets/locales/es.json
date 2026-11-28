@@ -1,6 +1,11 @@
 {
     "ID": "Español",
 
+    "title.nomidi": "No se cargó ningún MIDI",
+
+    "watermark.playing": "Reproduciendo",
+    "watermark.rendered": "Generado con Comet v{}",
+
     "menu.file": "Archivo",
     "menu.file.open": "Abrir...",
     "menu.file.render": "Renderizar video...",
@@ -19,7 +24,7 @@
     "menu.options.settings": "Configuración...",
 
     "menu.help": "Ayuda",
-    "menu.help.kofi": "Comprar un café a ponluximd",
+    "menu.help.kofi": "Comprar un café a ponluxime",
     "menu.help.update": "Buscar actualizaciones",
 
     "nav.notesize": "Tamaño de notas (en ticks)",
@@ -35,12 +40,13 @@
     "dialog.render.title": "Renderizar video",
     "dialog.render.input": "Entrada",
     "dialog.render.input.ffmpeg": "Ejecutable de FFmpeg",
-    "dialog.render.input.ffmpeg.installed": "FFmpeg está instalado!",
+    "dialog.render.input.ffmpeg.installed": "¡FFmpeg está instalado!",
     "dialog.render.input.ffmpeg.get": "Descargar FFmpeg",
     "dialog.render.input.ffmpeg.detect": "Detectar FFmpeg",
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "Se renderizará el MIDI que esté cargado en este momento",
     "dialog.render.input.audio": "Incluir audio",
+    "dialog.render.input.watermark": "Mostrar marca de agua",
 
     "dialog.render.output": "Salida",
     "dialog.render.output.format": "Formato",
@@ -67,23 +73,23 @@
     "dialog.render.rendering.renderrange": "Rango de renderizado",
     "dialog.render.rendering.renderrange.tooltip": "Renderiza el MIDI en un intervalo específico. Útil para compartir avances cortos de un MIDI entero.",
 
-    "dialog.render.renderbtn": "Renderizar!",
+    "dialog.render.renderbtn": "¡Renderizar!",
     "dialog.render.renderbtn.tooltip": "Presiona 'esc' para cancelar en cualquier momento. El video será guardado.",
 
-    "dialog.render.error.noffmpeg": "No se encontró FFmpeg!",
+    "dialog.render.error.noffmpeg": "¡No se encontró FFmpeg!",
     "dialog.render.error.nomidi": "No se cargó ningún MIDI",
     "dialog.render.error.nooutpath": "Por favor especifica la ruta de guardado del video.",
     "dialog.render.error.nooutmaskpath": "Por favor especifica la ruta de guardado de la máscara.",
     "dialog.render.error.invalidrange": "Rango de renderizado inválido",
     "dialog.render.error": "No se pudo renderizar; revisa más arriba para ver errores.",
 
-    "dialog.diagnose.title": "Revissr MIDI",
+    "dialog.diagnose.title": "Revisar MIDI",
     "dialog.diagnose.alsorun": "Ejecutar también:",
     "dialog.diagnose.bmdiag": "Revisión de Black MIDI",
     "dialog.diagnose.clickhere": "Arrastra un MIDI o haz clic aquí para empezar",
 
     "dialog.diagnose.status.stopped": "Revisión detenida.",
-    "dialog.diagnose.another": "Revisar otro.",
+    "dialog.diagnose.another": "Revisar otro",
     "dialog.diagnose.copy": "Copiar al portapapeles",
 
     "dialog.diagnose.filesize": "Tamaño de archivo",
@@ -116,7 +122,7 @@
     "dialog.settings.app.nav.backward": "Retroceder (s)",
 
     "dialog.settings.visual": "Visual",
-    "dialog.settings.visual.disclaimer": "Esta configuración también aplica para videos renderizados!",
+    "dialog.settings.visual.disclaimer": "¡Esta configuración también aplica para videos renderizados!",
     "dialog.settings.visual.header": "CONFIGURACIÓN VISUAL",
     "dialog.settings.visual.renderer": "Renderizador",
     "dialog.settings.visual.renderer.settings": "Configuración del renderizador",
@@ -153,7 +159,7 @@
     "dialog.settings.visual.counter.background": "Color del Fondo",
     "dialog.settings.visual.counter.text": "Color del Texto",
 
-    "dialog.settings.visual.counter.fields": "Camños",
+    "dialog.settings.visual.counter.fields": "Campos",
     "dialog.settings.visual.counter.fields.help": "Los campos marcados con un asterisco (*) son omitidos en videos renderizados.",
 
     "dialog.settings.audio": "Audio",
@@ -167,7 +173,7 @@
     "dialog.settings.midi.time": "Carga basada en tiempo",
 
     "dialog.update.available.title": "Actualización disponible",
-    "dialog.update.available.content": "Una nueva actualización ({}) está disponible! Abrir Github?",
+    "dialog.update.available.content": "¡Una nueva actualización ({}) está disponible! ¿Abrir GitHub?",
 
     "dialog.update.synced.title": "Buscar actualizaciones",
     "dialog.update.synced.content": "Comet ya se encuentra actualizado.",
@@ -187,5 +193,4 @@
 
     "widget.file.browse": "Navegar...",
     "general.open": "Abrir"
-}
 }

@@ -3,6 +3,9 @@
 
     "title.nomidi": "I HAZ NO MIDI",
 
+    "watermark.playing": "I IZ PLAYIN",
+    "watermark.rendered": "DIZ MAED WIZ COMET v{}",
+
     "menu.file": "FILE",
     "menu.file.open": "GIMME MIDI PLZ...",
     "menu.file.render": "RENDR 2 VIDEO...",
@@ -43,6 +46,7 @@
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "WILL RENDER DIZ MIDI",
     "dialog.render.input.audio": "USE SOM AUDIO",
+    "dialog.render.input.watermark": "SHOW DAT WATRMARCK",
 
     "dialog.render.output": "OUTPUT",
     "dialog.render.output.format": "FORMAT",

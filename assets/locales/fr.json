@@ -3,6 +3,9 @@
 
     "title.nomidi": "Aucun MIDI chargé",
 
+    "watermark.playing": "En cours de lecture",
+    "watermark.rendered": "Rendu avec Comet v{}",
+
     "menu.file": "Fichier",
     "menu.file.open": "Ouvrir...",
     "menu.file.render": "Rendre en vidéo...",
@@ -43,6 +46,7 @@
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "Le MIDI actuellement chargé sera rendu",
     "dialog.render.input.audio": "Inclure l’audio",
+    "dialog.render.input.watermark": "Afficher le filigrane",
 
     "dialog.render.output": "Sortie",
     "dialog.render.output.format": "Format",

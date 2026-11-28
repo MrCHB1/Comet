@@ -3,6 +3,9 @@
 
     "title.nomidi": "Δεν έχει φορτωθεί MIDI",
 
+    "watermark.playing": "Τώρα παίζει",
+    "watermark.rendered": "Αποδόθηκε με Comet v{}",
+
     "menu.file": "Αρχείο",
     "menu.file.open": "Άνοιγμα...",
     "menu.file.render": "Απόδοση σε βίντεο...",
@@ -43,6 +46,7 @@
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "Θα αποδοθεί το MIDI που είναι τώρα φορτωμένο",
     "dialog.render.input.audio": "Συμπερίληψη ήχου",
+    "dialog.render.input.watermark": "Εμφάνιση υδατογραφήματος",
 
     "dialog.render.output": "Έξοδος",
     "dialog.render.output.format": "Μορφή",

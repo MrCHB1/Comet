@@ -3,6 +3,9 @@
 
     "title.nomidi": "لم يتم تحميل أي ملف MIDI",
 
+    "watermark.playing": "يتم التشغيل الآن",
+    "watermark.rendered": "تم العرض باستخدام Comet v{}",
+
     "menu.file": "ملف",
     "menu.file.open": "فتح...",
     "menu.file.render": "تصيير إلى فيديو...",
@@ -43,6 +46,7 @@
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "سيتم تصيير ملف MIDI المحمّل حاليًا",
     "dialog.render.input.audio": "تضمين الصوت",
+    "dialog.render.input.watermark": "إظهار العلامة المائية",
 
     "dialog.render.output": "الإخراج",
     "dialog.render.output.format": "الصيغة",

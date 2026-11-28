@@ -66,7 +66,9 @@ public:
 	Localization* GetLocalization() { return localization.get(); }
 	void SetLanguage(const std::string& id);
 	[[nodiscard]] const bool WasLocalizationDirty()
-		{ return std::exchange(localizationDirty, false); }
+	{
+		return std::exchange(localizationDirty, false);
+	}
 
 	MIDISequence* GetRendererSequence();
 	MIDIAudio* GetMIDIAudio() { return midiAudio.get(); }
@@ -83,7 +85,7 @@ public:
 	std::string GetLastLoadedMIDIName() const { return pendingTitle; }
 
 	const RenderSettings& GetCurrentRenderSettings() const { return currentRenderSettings; }
-	
+
 	const double GetFPS() const
 	{
 		return fps;
@@ -133,7 +135,7 @@ private:
 	std::shared_ptr<MIDITimer> timer;
 	std::unique_ptr<MIDIAudio> midiAudio;
 	std::atomic_bool loading = false;
-	
+
 #pragma region Stats
 	double fps = 0.0;
 	double audioBuffer = -1.0;
@@ -161,6 +163,14 @@ private:
 	std::unique_ptr<KeyNoteIndexData> pendingKeyIndex;
 	std::string pendingTitle = "";
 	std::atomic_bool hasPendingSeq{ false };
+
+	// animated "Rendered with Comet" / "Now playing" card
+	unsigned int introLogoTex = 0; // GL texture of assets/icons/icon512.png
+	void LoadIntroLogo();
+	void DrawIntroWatermark();
+	double previewIntroStart = -1.0; // wall-clock secs when the current MIDI finished loading; <0 = not showing
+	float introBlurY = 0.f;          // normalized, bottom-origin
+	float introBlurH = 0.f;          // 0 = no blur this frame
 
 	// prepares the app for rendering (disabling navigation, ui, etc.)
 	void PrepareRendering();

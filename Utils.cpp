@@ -417,6 +417,21 @@ namespace Utils
         return rb | ((ag << 8) & 0xFF00FF00);
     }
 
+    uint32_t BlendAlpha(uint32_t col, float alpha, RGBAPackFormat format)
+    {
+        uint32_t mask = 0x000000FF;
+        uint32_t shift = 0;
+
+        if (format == RGBAPackFormat::ARGB || format == RGBAPackFormat::ABGR)
+        {
+            mask = 0xFF000000;
+            shift = 24;
+        }
+
+        uint32_t a = (col & mask) >> shift;
+        return (col & ~mask) | ((uint32_t)((double)a * std::clamp(alpha, 0.f, 1.f)) << shift);
+    }
+
     std::string DecodeBase64(const std::string& encoded)
     {
         std::vector<int> T(256, 1);

@@ -55,6 +55,8 @@ struct RenderSettings
 	double rangeStart = 0;
 	double rangeEnd = 60.0;
 
+	bool showWatermark = true;
+
 	RenderOutputFormat outputFormat = RenderOutputFormat::MP4;
 	RenderCodec codec = RenderCodec::H264;
 	bool useGPUEncoding = false;

@@ -3,6 +3,9 @@
 
     "title.nomidi": "कोई MIDI लोड नहीं है",
 
+    "watermark.playing": "अब चल रहा है",
+    "watermark.rendered": "Comet v{} से रेंडर किया गया",
+
     "menu.file": "फ़ाइल",
     "menu.file.open": "खोलें...",
     "menu.file.render": "वीडियो में रेंडर करें...",
@@ -43,6 +46,7 @@
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "वर्तमान में लोड किया गया MIDI रेंडर किया जाएगा",
     "dialog.render.input.audio": "ऑडियो शामिल करें",
+    "dialog.render.input.watermark": "वॉटरमार्क दिखाएँ",
 
     "dialog.render.output": "आउटपुट",
     "dialog.render.output.format": "फ़ॉर्मैट",

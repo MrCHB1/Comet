@@ -54,6 +54,7 @@ namespace Utils
 	std::array<float, 4> UnpackRGBA(uint32_t rgba, RGBAPackFormat packFormat = RGBA);
 	uint32_t BlendRGBA(uint32_t c1, uint32_t c2, float fac);
 	uint32_t BlendRGBFast(uint32_t c1, uint32_t c2, uint32_t fac);
+	uint32_t BlendAlpha(uint32_t col, float alpha, RGBAPackFormat format = RGBA);
 	static const std::string BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 		"abcdefghijklmnopqrstuvwxyz"
 		"0123456789+/";

@@ -3,6 +3,9 @@
 
     "title.nomidi": "Niciun MIDI încărcat",
 
+    "watermark.playing": "Se redă acum",
+    "watermark.rendered": "Randat cu Comet v{}",
+
     "menu.file": "Fișier",
     "menu.file.open": "Deschide...",
     "menu.file.render": "Randează în video...",
@@ -12,7 +15,7 @@
 
     "menu.play": "Play",
     "menu.play.stop": "Stop",
-    "menu.play.unload": "Stop și inchide MIDI-ul",
+    "menu.play.unload": "Stop și închide MIDI-ul",
 
     "menu.view": "Vizualizare",
     "menu.view.counter": "Afișează contorul de note",
@@ -24,8 +27,8 @@
     "menu.help.kofi": "Cumpără-i o cafea lui ponluxime",
     "menu.help.update": "Verifică actualizări",
 
-    "nav.notesize": "Mărime note (în bătăi)",
-    "nav.playspeed": "Viteză player (%)",
+    "nav.notesize": "Mărime note (în tick-uri)",
+    "nav.playspeed": "Viteză de redare (%)",
 
     "dialog.ok": "Ok",
     "dialog.cancel": "Anulează",
@@ -38,11 +41,12 @@
     "dialog.render.input": "Intrare",
     "dialog.render.input.ffmpeg": "Executabil FFmpeg",
     "dialog.render.input.ffmpeg.installed": "FFmpeg este instalat!",
-    "dialog.render.input.ffmpeg.get": "Get FFmpeg",
+    "dialog.render.input.ffmpeg.get": "Descarcă FFmpeg",
     "dialog.render.input.ffmpeg.detect": "Detectează FFmpeg",
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "Se va randa MIDI-ul curent",
     "dialog.render.input.audio": "Include audio",
+    "dialog.render.input.watermark": "Afișează filigranul",
 
     "dialog.render.output": "Ieșire",
     "dialog.render.output.format": "Format",
@@ -61,28 +65,28 @@
     "dialog.render.encoding.bitrate": "Bitrate (Kbps)",
     "dialog.render.encoding.crf": "CRF",
 
-    "dialog.render.rendering": "Randare video",
+    "dialog.render.rendering": "Randare",
     "dialog.render.rendering.resolution": "Rezoluție",
     "dialog.render.rendering.framerate": "FPS",
-    "dialog.render.rendering.outpath": "Ieșire fișier",
+    "dialog.render.rendering.outpath": "Cale de ieșire",
     "dialog.render.rendering.mask": "Mască de transparență",
     "dialog.render.rendering.renderrange": "Interval de randare",
     "dialog.render.rendering.renderrange.tooltip": "Randează MIDI-ul într-un interval de timp specificat. Util pentru partajarea unor previzualizări scurte ale întregului MIDI.",
 
     "dialog.render.renderbtn": "Randează!",
-    "dialog.render.renderbtn.tooltip": "Apasă 'esc' a anula randarea video in orice moment. Video-ul va fi salvat.",
+    "dialog.render.renderbtn.tooltip": "Apasă 'esc' pentru a anula randarea în orice moment. Videoclipul va fi salvat.",
 
     "dialog.render.error.noffmpeg": "FFmpeg nu a fost găsit!",
-    "dialog.render.error.nomidi": "Nici un MIDI încărcat",
-    "dialog.render.error.nooutpath": "Specifică ieșirea pentru video.",
-    "dialog.render.error.nooutmaskpath": "Specifică ieșirea pentru masca de transparență",
+    "dialog.render.error.nomidi": "Niciun MIDI încărcat",
+    "dialog.render.error.nooutpath": "Specifică calea de ieșire a videoclipului.",
+    "dialog.render.error.nooutmaskpath": "Specifică calea de ieșire a măștii de transparență.",
     "dialog.render.error.invalidrange": "Interval de randare invalid",
     "dialog.render.error": "Nu s-a putut randa; verifică erorile de mai sus.",
 
     "dialog.diagnose.title": "Diagnoză MIDI",
-    "dialog.diagnose.alsorun": "Rulează și :",
+    "dialog.diagnose.alsorun": "Rulează și:",
     "dialog.diagnose.bmdiag": "Diagnoză Black MIDI",
-    "dialog.diagnose.clickhere": "Plasează un fișier MIDI sau apasă aici",
+    "dialog.diagnose.clickhere": "Plasează un fișier MIDI sau apasă aici pentru a începe",
 
     "dialog.diagnose.status.stopped": "Diagnoză oprită.",
     "dialog.diagnose.another": "Diagnostichează altceva",
@@ -92,9 +96,9 @@
     "dialog.diagnose.resolution": "Rezoluție",
     "dialog.diagnose.tracks": "Piste",
     "dialog.diagnose.notes": "Note",
-    "dialog.diagnose.memory": "Memorie utilizată",
+    "dialog.diagnose.memory": "Memorie necesară pentru deschidere",
     "dialog.diagnose.tempo": "Tempo",
-    "dialog.diagnose.nps": "NPS (Momentan)",
+    "dialog.diagnose.nps": "NPS maxim momentan",
     "dialog.diagnose.overlap": "Note suprapuse",
 
     "dialog.settings.title": "Setări",
@@ -112,16 +116,16 @@
     "dialog.settings.app.theme.open": "Deschide folder-ul cu teme",
 
     "dialog.settings.app.nav": "Navigație",
-    "dialog.settings.app.nav.hide": "Întotdeauna ascunde bara de navigații",
-    "dialog.settings.app.nav.hide.tooltip": "Bara de navigații se va afișa atunci când cursorul este aproape de marginea de sus a ferestrei.",
+    "dialog.settings.app.nav.hide": "Ascunde întotdeauna bara de navigare",
+    "dialog.settings.app.nav.hide.tooltip": "Bara de navigare rămâne ascunsă, cu excepția cazului în care cursorul se află lângă marginea de sus a ferestrei.",
     "dialog.settings.app.nav.forward": "Sări înainte (s)",
     "dialog.settings.app.nav.backward": "Sări înapoi (s)",
 
     "dialog.settings.visual": "Vizual",
-    "dialog.settings.visual.disclaimer": "Aceleași setări se vor aplica și pentru randarea în video!",
-    "dialog.settings.visual.header": "VIZUAL (SETĂRI)",
-    "dialog.settings.visual.renderer": "Randare",
-    "dialog.settings.visual.renderer.settings": "Randare (Setări)",
+    "dialog.settings.visual.disclaimer": "Aceste setări se aplică și la randarea videoclipurilor!",
+    "dialog.settings.visual.header": "SETĂRI VIZUALE",
+    "dialog.settings.visual.renderer": "Motor de randare",
+    "dialog.settings.visual.renderer.settings": "Setări motor de randare",
     "dialog.settings.visual.renderer.settings.reset": "Resetează setările",
 
     "dialog.settings.visual.colors": "Culori Note",
@@ -137,17 +141,17 @@
 
     "dialog.settings.visual.counter": "Contor & Statistici",
     "dialog.settings.visual.counter.appearance": "Aparență",
-    "dialog.settings.visual.counter.showcounter": "Afișează contorul",
+    "dialog.settings.visual.counter.showcounter": "Afișează contorul de note",
     "dialog.settings.visual.counter.showstats": "Afișează statistici",
     "dialog.settings.visual.counter.scale": "Scală",
     "dialog.settings.visual.counter.align": "Aliniament",
-    "dialog.settings.visual.counter.align.0": "Colț stânga",
+    "dialog.settings.visual.counter.align.0": "Stânga sus",
     "dialog.settings.visual.counter.align.1": "Centru sus",
-    "dialog.settings.visual.counter.align.2": "Colț dreapta",
+    "dialog.settings.visual.counter.align.2": "Dreapta sus",
     "dialog.settings.visual.counter.blur": "Fundal blurat",
     "dialog.settings.visual.counter.font": "Font",
     "dialog.settings.visual.counter.font.default": "Prestabilit",
-    "dialog.settings.visual.counter.font.directory": "Font directory",
+    "dialog.settings.visual.counter.font.directory": "Director de fonturi",
 
     "dialog.settings.visual.counter.style": "Stil",
     "dialog.settings.visual.counter.style.0": "Ultralight MIDI Player",
@@ -159,8 +163,8 @@
     "dialog.settings.visual.counter.fields.help": "Câmpurile marcate cu asterisc (*) nu sunt incluse în randarea video.",
 
     "dialog.settings.audio": "Audio",
-    "dialog.settings.audio.engine": "Sintetizator",
-    "dialog.settings.audio.engine.unsupported": "Acest sintetizator nu este valabil pe sistemul de operare curent",
+    "dialog.settings.audio.engine": "Motor audio",
+    "dialog.settings.audio.engine.unsupported": "Acest motor nu este acceptat pe platforma ta.",
 
     "dialog.settings.midi": "MIDI",
     "dialog.settings.midi.threads": "Fire de execuție pentru încărcarea MIDI",
@@ -168,16 +172,16 @@
     "dialog.settings.midi.threads.1": "Execuție multi-thread",
     "dialog.settings.midi.time": "Încărcare bazată pe timp",
 
-    "dialog.update.available.title": "Actualizare valabilă",
-    "dialog.update.available.content": "O nouă actualizare ({}) este valabilă! Deschizi github?",
+    "dialog.update.available.title": "Actualizare disponibilă",
+    "dialog.update.available.content": "O nouă actualizare ({}) este disponibilă! Deschizi GitHub?",
 
     "dialog.update.synced.title": "Verificare actualizări",
     "dialog.update.synced.content": "Comet este deja actualizat.",
 
     "dialog.update.error.title": "Eroare de actualizare",
-    "dialog.update.error.content": "A apărut o eroare în timpul actualizării.",
+    "dialog.update.error.content": "A apărut o eroare la verificarea actualizărilor.",
 
-    "counter.tick": "Bătăi",
+    "counter.tick": "Tick",
     "counter.time": "Timp",
     "counter.bpm": "BPM",
     "counter.notes": "Note",

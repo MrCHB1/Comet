@@ -3,6 +3,9 @@
 
     "title.nomidi": "Kein MIDI geladen",
 
+    "watermark.playing": "Jetzt läuft",
+    "watermark.rendered": "Gerendert mit Comet v{}",
+
     "menu.file": "Datei",
     "menu.file.open": "Öffnen...",
     "menu.file.render": "In Video rendern...",
@@ -43,6 +46,7 @@
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "Die aktuell geladene MIDI wird gerendert",
     "dialog.render.input.audio": "Audio einbeziehen",
+    "dialog.render.input.watermark": "Wasserzeichen anzeigen",
 
     "dialog.render.output": "Ausgabe",
     "dialog.render.output.format": "Format",

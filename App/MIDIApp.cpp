@@ -42,6 +42,8 @@
 #include "FontList.h"
 #include "Localization/Localization.h"
 #include "App/Fonts.h"
+#include "IntroWatermark.h"
+#include "stb_image.h"
 
 MIDIApp::MIDIApp(MainWindow* mainWindow)
 {
@@ -133,7 +135,7 @@ void MIDIApp::LoadMIDI(const char* path)
 		catch (const std::runtime_error& e)
 		{
 			std::cout << "An error occured while loading the MIDI.\n" << e.what() << std::endl;
-			
+
 			if (this->prog == loader.get())
 				this->prog = nullptr;
 
@@ -150,7 +152,7 @@ void MIDIApp::LoadMIDI(const char* path)
 		{
 			this->pendingTitle = std::filesystem::path(pathStr).filename().string();
 			seq->SetSequenceID(MIDISequence::NextSequenceID()); // will be used for rebuilding key index data
-			
+
 			loader->SetName("Building note index...");
 			auto data = std::make_unique<KeyNoteIndexData>();
 			data->sourceSequenceID = seq->GetSequenceID();
@@ -173,9 +175,9 @@ void MIDIApp::LoadMIDI(const char* path)
 			this->pendingSeq = std::move(seq);
 			this->hasPendingSeq.store(true);
 		}
-		
+
 		this->loading.store(false);
-	}).detach();
+		}).detach();
 	return;
 }
 
@@ -206,6 +208,49 @@ void MIDIApp::UpdatePendingSequence()
 	timer->ClearFlags();
 	timer->Start(-3.0);
 	mainWindow->SetTitleInfo(pendingTitle);
+
+	// kick off the "Now playing" card
+	previewIntroStart = Utils::GetCurrTime<std::chrono::microseconds>() / 1000000.0;
+}
+
+void MIDIApp::DrawIntroWatermark()
+{
+	introBlurH = 0.f;
+	if (!hasSequence) return;
+	// skip if no watermark
+	if (rendering && !currentRenderSettings.showWatermark) return;
+
+	Localization* localization = GetLocalization();
+
+	const ImGuiIO& io = ImGui::GetIO();
+	const int w = (int)io.DisplaySize.x;
+	const int h = (int)io.DisplaySize.y;
+
+	IntroWatermark::Band band;
+	if (rendering)
+	{
+		float t = (float)std::max(currentFrame, 0) / (float)currentRenderSettings.fps;
+		band = IntroWatermark::Draw(pendingTitle, t, TRANSLATE("watermark.rendered"), w, h,
+			(ImTextureID)(uintptr_t)introLogoTex);
+	}
+	else if (previewIntroStart >= 0.0)
+	{
+		double now = Utils::GetCurrTime<std::chrono::microseconds>() / 1000000.0;
+		float t = (float)(now - previewIntroStart);
+		if (t > IntroWatermark::Duration)
+		{
+			previewIntroStart = -1.0;
+			return;
+		}
+		band = IntroWatermark::Draw(pendingTitle, t, TRANSLATE("watermark.playing"), w, h,
+			(ImTextureID)(uintptr_t)introLogoTex);
+	}
+
+	if (band.active && h > 0)
+	{
+		introBlurY = 1.0f - band.y1 / (float)h;
+		introBlurH = (band.y1 - band.y0) / (float)h;
+	}
 }
 
 template <typename T>
@@ -352,6 +397,32 @@ void MIDIApp::LoadResources()
 	midiAudio = std::make_unique<MIDIAudio>();
 	midiAudio->LoadSettings(config.audioSettings);
 	midiAudio->GetCurrentEngine()->Initialize();
+
+	LoadIntroLogo();
+}
+
+void MIDIApp::LoadIntroLogo()
+{
+	int w = 0, h = 0, channels = 0;
+	unsigned char* px = stbi_load("./assets/icons/icon512.png", &w, &h, &channels, 4);
+	if (!px)
+	{
+		std::cout << "Failed to load intro logo." << std::endl;
+		return;
+	}
+
+	GLuint tex = 0;
+	glGenTextures(1, &tex);
+	glBindTexture(GL_TEXTURE_2D, tex);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+	glGenerateMipmap(GL_TEXTURE_2D);
+	stbi_image_free(px);
+
+	introLogoTex = tex;
 }
 
 void MIDIApp::BuildFontAtlas()
@@ -441,6 +512,10 @@ void MIDIApp::Update()
 
 		overlay->Render(heightOffset);
 	}
+
+	// frosted band behind the intro card (ImGui draws the card itself on top later)
+	if (introBlurH > 0.f)
+		blurredQuadRenderer->Render({ glm::vec3(0.0f, introBlurY, 0.0f), glm::vec2(1.0f, introBlurH) });
 
 	renderFramebuffer->Unbind();
 
@@ -576,7 +651,7 @@ void MIDIApp::RegisterInput(InputState& inputState)
 			break;
 		}
 	}
-	
+
 	GetRenderer()->OnInput(inputState);
 }
 
@@ -602,6 +677,8 @@ void MIDIApp::OnResize(int width, int height)
 
 void MIDIApp::RunFrame()
 {
+	DrawIntroWatermark();
+
 	if (rendering)
 	{
 		if (ImGui::IsKeyPressed(ImGuiKey_Escape))

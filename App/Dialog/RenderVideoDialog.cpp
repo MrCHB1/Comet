@@ -153,6 +153,13 @@ void RenderVideoDialog::DrawContent()
                 }
             });
 
+        layout.AddField("##showWatermark",
+            TRANSLATE("dialog.render.input.watermark").c_str(),
+            [&]()
+            {
+                ImGui::Checkbox("", &renderSettings.showWatermark);
+            });
+
         layout.AddLargeHeader(TRANSLATE("dialog.render.output").c_str());
 
         layout.AddField("##format",

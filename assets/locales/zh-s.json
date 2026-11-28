@@ -1,7 +1,10 @@
 {
-    "ID": "简体中文",
+    "ID": "中文",
 
     "title.nomidi": "未加载 MIDI",
+
+    "watermark.playing": "正在播放",
+    "watermark.rendered": "使用 Comet v{} 渲染",
 
     "menu.file": "文件",
     "menu.file.open": "打开...",
@@ -43,6 +46,7 @@
     "dialog.render.input.midi": "MIDI",
     "dialog.render.input.midi.loaded": "将渲染当前已加载的 MIDI",
     "dialog.render.input.audio": "包含音频",
+    "dialog.render.input.watermark": "显示水印",
 
     "dialog.render.output": "输出",
     "dialog.render.output.format": "格式",
@@ -93,7 +97,7 @@
     "dialog.diagnose.tracks": "音轨",
     "dialog.diagnose.notes": "音符",
     "dialog.diagnose.memory": "打开所需内存",
-    "dialog.diagnose.tempo": "Tempo",
+    "dialog.diagnose.tempo": "速度 (BPM)",
     "dialog.diagnose.nps": "瞬时最大 NPS",
     "dialog.diagnose.overlap": "重叠音符",
 
