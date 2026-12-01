@@ -16,15 +16,14 @@ namespace
 
 AbstractMIDIRenderer::AbstractMIDIRenderer(MIDIApp* app) : app(app)
 {
-	for (size_t key = 0; key < MIDI_KEYS; key++)
+	for (size_t key = 0; key < RENDER_MIDI_KEYS; key++)
 	{
-		size_t k = (key % 12);
-		blackArr[key] = k == 1 || k == 3 || k == 6 || k == 8 || k == 10;
+		blackArr[key] = IsSharp(key);
 	}
 
 	size_t n = 0;
-	for (size_t k = 0; k < MIDI_KEYS; k++) if (!blackArr[k]) kbIDs[n++] = (uint8_t)k;
-	for (size_t k = 0; k < MIDI_KEYS; k++) if (blackArr[k])  kbIDs[n++] = (uint8_t)k;
+	for (size_t k = 0; k < RENDER_MIDI_KEYS; k++) if (!blackArr[k]) kbIDs[n++] = k;
+	for (size_t k = 0; k < RENDER_MIDI_KEYS; k++) if (blackArr[k])  kbIDs[n++] = k;
 }
 
 AbstractMIDIRenderer::~AbstractMIDIRenderer() = default;
@@ -57,7 +56,7 @@ void AbstractMIDIRenderer::LoadSequence(MIDISequence* sequence)
 		keyIndexData->sourceSequenceID = sequence->GetSequenceID();
 
 		const auto* sequences = &sequence->mergedNotes;
-		for (std::size_t key = 0; key < MIDI_KEYS; key++)
+		for (size_t key = 0; key < MIDI_KEYS; key++)
 		{
 			const auto* notes = &(sequences->at(key));
 			keyIndexData->keyNoteIndices[key].Build(notes->tick.data(), notes->gate.data(), notes->Size());
@@ -135,8 +134,10 @@ void AbstractMIDIRenderer::CollectNotes(NoteFrame& f, const NoteAreaParams& area
 
 	// pass 1 (serial): stats, pressed keys, job list
 	f.jobCount = 0; f.notesPassed = 0; f.polyphony = 0;
-	for (uint8_t id : kbIDs)
+	for (size_t id : kbIDs)
 	{
+		if (id >= MIDI_KEYS) continue;
+
 		const NoteSequence& ns = notes[id];
 		if (ns.Size() == 0) continue;
 		auto& index = kd.keyNoteIndices[id];
@@ -156,7 +157,7 @@ void AbstractMIDIRenderer::CollectNotes(NoteFrame& f, const NoteAreaParams& area
 		const size_t visible = index.CountVisible(f.nowTicks, startCap, ended);
 		if (visible == 0) continue;
 
-		kd.jobs[f.jobCount++] = { id, startCap, visible <= sparseLimit };
+		kd.jobs[f.jobCount++] = { static_cast<uint8_t>(id), startCap, visible <= sparseLimit };
 	}
 
 	// pass 2 (parallel): collect per-key indices
@@ -180,10 +181,10 @@ void AbstractMIDIRenderer::CollectNotes(NoteFrame& f, const NoteAreaParams& area
 					index.CollectVisible(out, f.nowTicks, job.startCap, minGate, m);
 				else
 					index.CollectRowOwners(out, RowQuery{
-						.tNow = f.nowTicks, .ticksPerPixel = ticksPerPixel,
+						.tNow = f.nowTicks, .ticksPerPixel = rowsPerPixel,
 						.yBase = area.yBase, .rowBegin = 0, .rowEnd = (int)height,
-						.marginPx = advancedSettings.rowMarginPx, .startCap = job.startCap,
-						.minGate = minGate, .minVisualPx = area.minVisualPx * rowsPerPixel,
+						.marginPx = advancedSettings.rowMarginPx * area.rowScale, .startCap = job.startCap,
+						.minGate = minGate, .minVisualPx = area.minVisualPx * area.rowScale,
 						.pixelSnap = area.pixelSnap });
 			}
 		};
@@ -265,6 +266,8 @@ void AbstractMIDIRenderer::RenderSettings()
 					previewText = "88 Keys";
 				else if (keyFirst == 0 && keyLast == 127)
 					previewText = "128 Keys";
+				else if (keyFirst == 0 && keyLast == 255)
+					previewText = "256 Keys";
 				else
 					previewText = "Custom";
 
@@ -280,6 +283,12 @@ void AbstractMIDIRenderer::RenderSettings()
 					{
 						config->render.SetKeyFirst(0);
 						config->render.SetKeyLast(127);
+					}
+
+					if (ImGui::Selectable("256 Keys", keyFirst == 0 && keyLast == 255))
+					{
+						config->render.SetKeyFirst(0);
+						config->render.SetKeyLast(255);
 					}
 
 					ImGui::EndCombo();

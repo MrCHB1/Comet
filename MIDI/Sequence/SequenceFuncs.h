@@ -4,6 +4,7 @@
 #include "../Events/NoteEvent.h"
 #include "MIDI/TempoMap.h"
 #include "MIDI/MIDIDefs.h"
+#include <atomic>
 #include <vector>
 #include <algorithm>
 #include <iterator>
@@ -133,5 +134,10 @@ public:
 
     static NoteSequence FlattenSequence(std::vector<NoteSequence>&& tracks, size_t* outProcessed = nullptr);
     static std::array<NoteSequence, MIDI_KEYS> DistributeNotes(NoteSequence&& notes, size_t* outNotesProcessed = nullptr);
+    
+    // static std::vector<NoteSequence> MergeAndDistribute(std::vector<NoteSequence>&& tracks);
+    static std::array<NoteSequence, MIDI_KEYS> WindowedMergeAndDistribute(
+        const std::vector<NoteSequence>& tracks, std::atomic<size_t>* outNotesProcessed = nullptr);
+
     static void ApplyTempoEvents(uint16_t ppq, TempoMap* tempoMap, NoteSequence& notes);
 };

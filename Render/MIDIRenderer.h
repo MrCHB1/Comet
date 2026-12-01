@@ -138,10 +138,10 @@ private:
 	std::unique_ptr<Buffer> keyboardIBO;
 	std::unique_ptr<Buffer> keyboardEBO;
 
-	std::array<float, MIDI_KEYS> keyPos;
-	std::array<float, MIDI_KEYS> keyWidth;
-	std::array<RenderKeyboardKey, MIDI_KEYS> keyboardData;
-	std::array<KeyboardMeta, MIDI_KEYS> keyMetas;
+	std::array<float, RENDER_MIDI_KEYS> keyPos;
+	std::array<float, RENDER_MIDI_KEYS> keyWidth;
+	std::array<RenderKeyboardKey, RENDER_MIDI_KEYS> keyboardData;
+	std::array<KeyboardMeta, RENDER_MIDI_KEYS> keyMetas;
 #pragma endregion
 
 #pragma region Notes

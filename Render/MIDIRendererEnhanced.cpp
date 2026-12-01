@@ -1581,23 +1581,16 @@ void MIDIRendererEnhanced::Initialize()
 #pragma endregion
 
 #pragma region Keyboard buffers + data
-    // 1. Sort keys to render white keys first, then black keys
-    std::vector<uint8_t> blackIDs;
-    std::vector<uint8_t> whiteIDs;
-    for (uint8_t key = 0; key < MIDI_KEYS; key++)
+    size_t numBlack = 0;
+    for (int key = 0; key < RENDER_MIDI_KEYS; key++)
     {
-        bool black = KEY_IS_BLACK(key);
-        if (black) blackIDs.push_back(key);
-        else whiteIDs.push_back(key);
+        bool black = blackArr[key];
+        if (black) numBlack++;
         keyMetas[key].MarkBlack(black);
     }
 
-    numWhiteKeys = whiteIDs.size();
-    numBlackKeys = blackIDs.size();
-
-    int i = 0;
-    for (auto& white : whiteIDs) kbIDs[i++] = white;
-    for (auto& black : blackIDs) kbIDs[i++] = black;
+    numWhiteKeys = blackArr.size() - numBlack;
+    numBlackKeys = numBlack;
 
     keyboardProgram = ShaderProgram::Create(keyboard3dvert, keyboard3dfrag);
 
@@ -1881,19 +1874,19 @@ void MIDIRendererEnhanced::CalcKeyPosAndWidth()
     int keyFirst = config->render.GetKeyFirst();
     int keyLast = config->render.GetKeyLast();
 
-    float rawPos[MIDI_KEYS];
-    float rawWidth[MIDI_KEYS];
+    float rawPos[RENDER_MIDI_KEYS];
+    float rawWidth[RENDER_MIDI_KEYS];
     float pos = 0.0f;
-    for (int i = 0; i < MIDI_KEYS; i++)
+    for (int i = 0; i < RENDER_MIDI_KEYS; i++)
     {
         rawPos[i] = pos;
         pos += keyPosDiff[i % 12];
     }
 
     int lastIdxWhiteUnit = -1;
-    for (int j = 0; j < MIDI_KEYS; j++)
+    for (int j = 0; j < RENDER_MIDI_KEYS; j++)
     {
-        if (KEY_IS_BLACK(j))
+        if (blackArr[j])
         {
             rawWidth[j] = 75.0f / 115.0f; // black key width relative to a white key step
         }
@@ -1920,13 +1913,13 @@ void MIDIRendererEnhanced::CalcKeyPosAndWidth()
     float noteWidthBlack = noteWidth * (75.0f / 115.0f);
 
     float firstKeyPos = rawPos[keyFirst] * noteWidth;
-    for (int i = 0; i < MIDI_KEYS; i++)
+    for (int i = 0; i < RENDER_MIDI_KEYS; i++)
         keyPos[i] = (rawPos[i] * noteWidth - firstKeyPos) / (float)width;
 
     int lastIdxWhite = -1;
-    for (int j = 0; j < MIDI_KEYS; j++)
+    for (int j = 0; j < RENDER_MIDI_KEYS; j++)
     {
-        if (KEY_IS_BLACK(j))
+        if (blackArr[j])
             keyWidth[j] = noteWidthBlack / (float)width;
         else
         {
@@ -2129,8 +2122,10 @@ void MIDIRendererEnhanced::UpdateKeyboardInstance(double deltaTime)
     UpdateKeyGlow(dt);
 
     int i = 0;
-    for (uint8_t id : kbIDs)
+    for (size_t id : kbIDs)
     {
+        if (id >= MIDI_KEYS) continue; // don't bother updating outside of the actual key range
+
         float targetPress = keyMetas[id].pressed ? 1.0f : 0.0f;
         float currentPress = keyboardData[i].pressFactor;
         float& velocity = keyMetas[id].velocity;

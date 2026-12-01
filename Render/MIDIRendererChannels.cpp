@@ -21,8 +21,8 @@ flat out uint meta;
 
 void main()
 {
-	int key = aKeyChannel & 0x7F;
-	int channel = (aKeyChannel >> 7) & 0xF;
+	int key = aKeyChannel & 0xFF;
+	int channel = (aKeyChannel >> 8) & 0xF;
 	float invKeys = 1.0f / float(keyLast - keyFirst);
 	float invChannels = 1.0f / float(totalChannels);
 
@@ -176,7 +176,7 @@ void MIDIRendererChannels::RenderChannelKeys()
 		channelProgram->SetInt("keyLast", keyLast);
 	}
 
-	for (uint8_t key = keyFirst; key <= keyLast; key++)
+	for (int key = keyFirst; key <= keyLast; key++)
 	{
 		NoteSequence& notesNote = notes[key];
 

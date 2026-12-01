@@ -17,6 +17,38 @@ namespace
 		func();
 		progress->ClearBars();
 	}
+
+	// bounds-checked cursor over one track's bytes, should never overrun a track's end
+	struct ByteCursor
+	{
+		const uint8_t* p = nullptr;
+		const uint8_t* end = nullptr;
+
+		bool AtEnd() const { return p >= end; }
+		size_t Remaining() const { return static_cast<size_t>(end - p); }
+
+		uint8_t Byte()
+		{
+			return p < end ? *p++ : 0;
+		}
+
+		void Skip(size_t count)
+		{
+			p = count >= Remaining() ? end : p + count;
+		}
+
+		uint32_t VLQ()
+		{
+			uint32_t value = 0;
+			for (int i = 0; i < 4 && p < end; i++)
+			{
+				const uint8_t b = *p++;
+				value = (value << 7) | (b & 0x7F);
+				if ((b & 0x80) == 0) break;
+			}
+			return value;
+		}
+	};
 }
 
 MultithreadedMIDILoader::MultithreadedMIDILoader(const char* file) : AbstractMIDILoader(file)
@@ -38,6 +70,9 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 
 	tracksProcessed = 0;
 
+	const uint8_t* data = nullptr;
+	size_t dataSize = 0;
+
 	if (!file.empty())
 	{
 #if __cplusplus >= 202002L
@@ -46,31 +81,65 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 		auto path = std::filesystem::u8path(file);
 #endif
 
-		MIDIStreamInfo stream = OpenMIDIFileStream(path);
+		std::string mapError;
+		mappedFile = std::make_unique<MappedFile>();
+		if (mappedFile->Open(path, mapError))
+		{
+			mappedFile->Prefetch();
+			data = mappedFile->Data();
+			dataSize = mappedFile->Size();
+		}
+		else
+		{
+			std::cout << "Memory mapping failed (" << mapError << "), reading the file instead." << std::endl;
+			mappedFile.reset();
+
+			std::ifstream stream(path, std::ios::in | std::ios::binary);
+			if (!stream.is_open()) throw std::runtime_error("Failed to open file");
+
+			stream.seekg(0, std::ios::end);
+			const std::streamoff fileSize = stream.tellg();
+			stream.seekg(0, std::ios::beg);
+			if (fileSize <= 0) throw std::runtime_error("The file is empty.");
+
+			ownedBytes.resize((size_t)fileSize);
+			stream.read(reinterpret_cast<char*>(ownedBytes.data()), fileSize);
+			if (!stream) throw std::runtime_error("Failed to read file");
+
+			data = ownedBytes.data();
+			dataSize = ownedBytes.size();
+		}
+
 		seq = std::make_unique<MIDISequence>("TODO");
-		pis = stream.stream;
 	}
 	else
 	{
 		seq = std::make_unique<MIDISequence>();
-		pis = std::make_shared<ProgressInputStream>(*(is.get()));
+
+		std::shared_ptr<std::ifstream> stream = is->GetStream();
+		stream->clear();
+		stream->seekg(0, std::ios::beg);
+		ownedBytes.assign(std::istreambuf_iterator<char>(*stream), std::istreambuf_iterator<char>());
+		if (ownedBytes.empty()) throw std::runtime_error("The stream is empty.");
+
+		data = ownedBytes.data();
+		dataSize = ownedBytes.size();
 	}
 
 	SetName("Loading MIDI File...");
 
 #pragma region Header Parse
-	std::vector<uint8_t> header(14);
-	pis->Read(header.data(), 14);
-	uint8_t* hdrP = header.data();
-	if (ToInt(hdrP) != 0x4d546864) throw std::runtime_error("Invalid header");
-	hdrP += 4;
-	if (ToInt(hdrP) != 6) throw std::runtime_error("Invalid header length");
-	hdrP += 4;
+	if (dataSize < 14 || ToInt(const_cast<uint8_t*>(data)) != 0x4D546864)
+		throw std::runtime_error("Invalid header");
+	if (ToInt(const_cast<uint8_t*>(data + 4)) != 6)
+		throw std::runtime_error("Invalid header length");
 
-	uint16_t format = ToShort(hdrP); hdrP += 2;
-	uint16_t tracks = ToShort(hdrP); hdrP += 2;
+	uint8_t* hdrP = const_cast<uint8_t*>(data + 8);
+	const uint16_t format = ToShort(hdrP); hdrP += 2;
+	const uint16_t tracks = ToShort(hdrP); hdrP += 2;
 	seq->trackCount = tracks;
 	seq->resolution = ToShort(hdrP);
+	(void)format;
 #pragma endregion
 
 #pragma region Sequential Track Ingestion
@@ -84,30 +153,32 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 		const auto& progress = [this, &i, tracks]() { return (double)i / (double)tracks; };
 		AddBar(progress);
 
-		uint8_t chunkHdr[8];
+		size_t offset = 14;
 		for (; i < tracks; ++i)
 		{
 			SetName((std::string("Indexing track ") + std::to_string(i + 1) + "/" + std::to_string(tracks)).c_str());
 
-			if (!running) { pis->Close(); return nullptr; }
+			if (!running) { ClearBars(); return nullptr; }
 			
-			pis->Read(chunkHdr, 8);
-			if (ToInt(chunkHdr) != 0x4D54726B)
+			// some writers pad between chunks; find the next MTrk instead of assuming
+			while (offset + 8 <= dataSize && std::memcmp(data + offset, "MTrk", 4) != 0) offset++;
+			if (offset + 8 > dataSize) break;
+
+			size_t trackLength = (size_t)ToInt(const_cast<uint8_t*>(data + offset + 4));
+			const size_t start = offset + 8;
+			if (start + trackLength > dataSize)
 			{
-				ClearBars();
-				throw std::runtime_error("Invalid track header");
+				std::cout << "  Track " << (i + 1) << " is shorter than its header says; reading to the end." << std::endl;
+				trackLength = dataSize - start;
 			}
 
-			size_t start = pis->GetPosition();
-			size_t trackLength = (size_t)ToInt(chunkHdr + 4);
-
 			RawTrackChunk chunk;
-			chunk.start = start;
-			chunk.index = i;
+			chunk.data = data + start;
 			chunk.length = trackLength;
-			pis->Seek(start + trackLength, SEEK_SET);
+			chunk.index = i;
+			rawChunks.push_back(chunk);
 
-			rawChunks.push_back(std::move(chunk));
+			offset = start + trackLength;
 		}
 
 		ClearBars();
@@ -116,28 +187,71 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 #pragma endregion
 
 #pragma region Parallel Track Parsing
-
-	std::vector<ParsedTrack> parsedTrackResults(tracks);
-
+	const size_t trackCount = rawChunks.size();
+	std::vector<ParsedTrack> parsedTrackResults(trackCount);
 	std::atomic<size_t> processedTracks{ 0 };
-	WithBars(this, {
-		[this, &processedTracks, &tracks]()
-		{ 
-			SetName(std::format("Parsing track {}/{}...", processedTracks.load(), tracks).c_str());
-			return (double)processedTracks.load() / (double)tracks;
-		} },
-		[&]()
-		{
-			Utils::ParForEach(rawChunks.begin(), rawChunks.end(),
-				[&](RawTrackChunk& chunk)
-				{
-					if (!running) return;
-					parsedTrackResults[chunk.index] = ParseTrackData(chunk);
-					processedTracks.fetch_add(1, std::memory_order_relaxed);
-				});
-		});
 
-	pis->Close();
+	if (trackCount > 0)
+	{
+		unsigned int hardwareThreads = std::thread::hardware_concurrency();
+		if (hardwareThreads == 0) hardwareThreads = 16;
+		size_t limit = hardwareThreads;
+
+		const size_t bytesPerTrack = trackCount ? dataSize / trackCount : 0;
+		if (trackCount > 256 && bytesPerTrack < 4096)
+			limit = 1;
+
+		const size_t numThreads = std::min<size_t>(trackCount, limit);
+
+		AddBar([&]()
+			{
+				return trackCount == 0 ? 1.0
+					: (double)processedTracks.load(std::memory_order_relaxed) / (double)trackCount;
+			});
+
+		std::atomic<size_t> nextTrack{ 0 };
+		std::vector<std::thread> workers;
+		workers.reserve(numThreads);
+
+		try
+		{
+			for (size_t workerIdx = 0; workerIdx < numThreads; workerIdx++)
+			{
+				workers.emplace_back([this, &rawChunks, &parsedTrackResults, &nextTrack, trackCount]()
+					{
+						const size_t BLOCK = trackCount > 2048 ? 32 : 1;
+						size_t start;
+						while ((start = nextTrack.fetch_add(BLOCK, std::memory_order_relaxed)) < trackCount)
+						{
+							const size_t end = std::min(trackCount, start + BLOCK);
+							for (size_t idx = start; idx < end; idx++)
+							{
+								if (!running) break;
+								parsedTrackResults[idx] = ParseTrackData(rawChunks[idx]);
+								tracksProcessed.fetch_add(1, std::memory_order_relaxed);
+							}
+						}
+					});
+			}
+		}
+		catch (...)
+		{
+			running = false;
+			for (auto& worker : workers)
+			{
+				if (worker.joinable()) worker.join();
+			}
+			throw;
+		}
+
+		for (auto& worker : workers)
+		{
+			if (worker.joinable()) worker.join();
+		}
+
+		ClearBars();
+	}
+
 	if (!running) return nullptr;
 #pragma endregion
 
@@ -228,40 +342,49 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 
 	std::cout << "  Parsing finished! Merging events..." << std::endl;
 
-	size_t processed = 0;
-	size_t total = 0;
-	
-	NoteSequence mergedNotes{};
 	std::vector<MIDIMessageEvent> mergedEvents;
 
 	{
-		std::string phase = "";
-		WithBars(this, { [&]() { return (double)processed / (double)total; } },
+		// didn't know we could use AND define enums in local scopes, the more you know lol
+		enum
+		{
+			Notes,
+			Events
+		} mergeStage = Notes;
+
+		size_t total = 0;
+		// notesProcessed is atomic because the merge function can be called from multiple threads,
+		// but eventsProcessed is not because the merge function is called from a single thread.
+		std::atomic<size_t> notesProcessed{ 0 };
+		std::size_t eventsProcessed = 0;
+
+		WithBars(this,
+			{
+				[&]()
+				{
+					double processed = (double)(mergeStage == Notes ? notesProcessed.load() : eventsProcessed);
+					return processed / (double)total;
+				}
+			},
 			[&]()
 			{
 				SetName("Merging notes...");
 				total = seq->notes;
-				mergedNotes = SequenceFuncs::FlattenSequence(std::move(notesToMerge), &processed);
+				seq->mergedNotes = SequenceFuncs::WindowedMergeAndDistribute(std::move(notesToMerge), &notesProcessed);
+				notesToMerge.clear();
 
 				total = 0;
 				SetName("Merging events...");
 				for (const std::vector<MIDIMessageEvent>& evs : eventsToMerge)
 					total += evs.size();
-				mergedEvents = SequenceFuncs::FlattenSequence(std::move(eventsToMerge), &processed);
+				mergedEvents = SequenceFuncs::FlattenSequence(std::move(eventsToMerge), &eventsProcessed);
 			});
 	}
 	
 	if (!running) return nullptr;
 
 	std::cout << "  Finishing up" << std::endl;
-
-	size_t notesProcessed = 0;
-	WithBars(this,
-		{ [&notesProcessed, &seq]() { return seq->notes ? (double)notesProcessed / (double)seq->notes : 1.0; } },
-		[&]() { seq->mergedNotes = SequenceFuncs::DistributeNotes(std::move(mergedNotes), &notesProcessed); }
-	);
-
-	SetName("Merging events...");
+	SetName("Finishing up...");
 	seq->mergedEvents = std::move(mergedEvents);
 
 	SetName("Building tempo map...");
@@ -366,20 +489,24 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 
 AbstractMIDILoader::ParsedTrack MultithreadedMIDILoader::ParseTrackData(RawTrackChunk& chunk)
 {
-	static constexpr size_t kNoteInitialReserve = 1 << 12;
-	static constexpr size_t kEvtInitialReserve = 1 << 8;
-	std::vector<std::vector<uint32_t>> unendedNotes(MIDI_KEYS << 4);
-	std::ifstream* stream = pis->GetStream().get();
+	ByteCursor cursor{ chunk.data, chunk.data + chunk.length };
 
-	auto trackBytes = std::make_unique_for_overwrite<uint8_t[]>(chunk.length);
+	thread_local std::array<uint32_t, MIDI_KEYS << 4> stackHead{};
+	thread_local std::array<uint32_t, MIDI_KEYS << 4> stackGen{};
+	thread_local std::vector<uint32_t> noteNext;
+	thread_local uint32_t stackGeneration = 0;
+
+	noteNext.clear();
+	if (++stackGeneration == 0)
 	{
-		std::lock_guard<std::mutex> lock(fileMutex);
-
-		stream->seekg(chunk.start, std::ios::beg);
-		stream->read(reinterpret_cast<char*>(trackBytes.get()), static_cast<std::streamsize>(chunk.length));
+		stackGen.fill(0);
+		stackGeneration = 1;
 	}
-	const uint8_t* trackPtr = trackBytes.get();
-	const uint8_t* end = trackPtr + chunk.length;
+
+	auto headOf = [](uint32_t slot)
+	{
+		return stackGen[slot] == stackGeneration ? stackHead[slot] : UINT32_MAX;
+	};
 
 	uint32_t currTick = 0;
 	uint8_t prevCommand = 0;
@@ -389,25 +516,52 @@ AbstractMIDILoader::ParsedTrack MultithreadedMIDILoader::ParseTrackData(RawTrack
 
 	ParsedTrack midiTrack;
 
-	// -------------------------------------
-	// PASS 1: count notes + events + analysis
-	// -------------------------------------
-	size_t nc = 0, ec = 0, tc = 0, tsc = 0;
-	while (running && !ended && trackPtr < end)
-	{
-		while (*trackPtr++ & 0x80) {} // fast vlq read
-		int pending = -1;
-		uint8_t command = *(trackPtr++);
+	const size_t reserveCount = chunk.length / 8 + 16;
+	midiTrack.notes.Reserve(reserveCount);
 
-		if (command < 0x80) { pending = command; command = prevCommand; }
-		else if (command < 0xF0) prevCommand = command;
+	auto addNoteOn = [&](uint8_t channel, uint8_t key, uint8_t vel)
+		{
+			if (key >= MIDI_KEYS) return;
 
-		auto d1 = [&]() -> uint8_t {
-			if (pending >= 0) { auto v = (uint8_t)pending; pending = -1; return v; }
-			return *(trackPtr++);
+			const uint32_t slot = ((uint32_t)key << 4) | channel;
+
+			if (vel > 0)
+			{
+				const uint32_t open = headOf(slot);
+				const uint32_t id = (uint32_t)midiTrack.notes.Size();
+				midiTrack.notes.Emplace(chunk.index, channel, currTick, key, (uint32_t)(-1), vel);
+				noteNext.push_back(open);
+				stackGen[slot] = stackGeneration;
+				stackHead[slot] = id;
+			}
+			else
+			{
+				const uint32_t n = headOf(slot);
+				if (n == UINT32_MAX) return;
+
+				stackHead[slot] = noteNext[n];
+				const uint32_t gate = currTick - midiTrack.notes.tick[n];
+				midiTrack.notes.gate[n] = gate;
+			}
 		};
 
-		uint8_t channel = command & 0x0F;
+	size_t eventCount = 0;
+	while (!ended && !cursor.AtEnd())
+	{
+		if ((++eventCount & 0xFFF) == 0 && !running.load(std::memory_order_relaxed)) break;
+		currTick += cursor.VLQ();
+		if (cursor.AtEnd()) break;
+
+		uint8_t command = cursor.Byte();
+		if (command < 0x80)
+		{
+			if (prevCommand == 0) continue; // stray data byte with no status to attach it to
+			cursor.p--;
+			command = prevCommand;
+		}
+		prevCommand = command;
+
+		const uint8_t channel = command & 0x0F;
 
 		if (!midiTrack.multiChannel && (command & 0xF0) >= 0x80 && (command & 0xF0) <= 0xE0)
 		{
@@ -420,168 +574,77 @@ AbstractMIDILoader::ParsedTrack MultithreadedMIDILoader::ParseTrackData(RawTrack
 				midiTrack.multiChannel = true;
 			}
 		}
-		switch (command & 0xF0)
-		{
-		case 0x80:
-			trackPtr += 2;
-			continue;
-		case 0x90:
-		{
-			uint8_t key = d1();
-			uint8_t vel = *(trackPtr++);
-			if (key >= MIDI_KEYS || vel == 0) continue;
-			nc++;
-			continue;
-		}
-		case 0xA0:
-		case 0xB0:
-		case 0xE0:
-		{
-			d1();
-			trackPtr++;
-			if (!loadOnlyNotes) ec++;
-			continue;
-		}
-		case 0xC0:
-		case 0xD0:
-		{
-			d1();
-			if (!loadOnlyNotes) ec++;
-			continue;
-		}
-		case 0xF0:
-		{
-			if (command == 0xFF)
-			{
-				uint8_t type = *trackPtr++;
-				uint32_t len = ReadVLQ(trackPtr);
 
-				switch (type)
-				{
-				case 0x2F:
-					ended = true;
-					continue;
-				case 0x51:
-					if (len == 3) tc++;
-					trackPtr += len;
-					continue;
-				case 0x58:
-					if (len == 4) tsc++;
-					trackPtr += len;
-					continue;
-				default:
-					trackPtr += len;
-					continue;
-				}
-			}
-
-			if (command == 0xF0 || command == 0xF7)
-			{
-				uint32_t len = ReadVLQ(trackPtr);
-				trackPtr += len;
-				continue;
-			}
-			if (command == 0xF2) { trackPtr += 2; continue; }
-			if (command == 0xF3) { trackPtr++; continue; }
-			if (command >= 0xF8) continue;
-
-			continue;
-		}
-		}
-	}
-	
-	if (!running) return {};
-
-	trackPtr = trackBytes.get();
-	ended = false;
-	prevCommand = 0;
-	currTick = 0;
-
-	// -------------------------------------
-	// PASS 2: event population
-	// -------------------------------------
-
-	// reserve what we counted
-	try
-	{
-		midiTrack.notes.Reserve(nc);
-	}
-	catch (const std::bad_alloc& e)
-	{
-		throw std::runtime_error("Not enough memory to allocate notes.");
-	}
-	
-	auto tryAlloc = [&](auto& vec, size_t count) -> bool
-		{
-			try { vec.reserve(count); return true; }
-			catch (const std::bad_alloc& e) { return false; }
-		};
-
-	if (!tryAlloc(midiTrack.messages, ec))
-		throw std::runtime_error("Not enough memory to allocate MIDI messages.");
-
-	if (!tryAlloc(midiTrack.tempos, tc))
-		throw std::runtime_error("Not enough memory to allocate Tempo events.");
-
-	if (!tryAlloc(midiTrack.timeSignatures, tsc))
-		throw std::runtime_error("not enough memory to allocate Time signature events.");
-
-	while (running && !ended && trackPtr < end)
-	{
-		uint32_t delta = ReadVLQ(trackPtr);
-		currTick += delta;
-		int pending = -1;
-		uint8_t command = *(trackPtr++);
-
-		if (command < 0x80) { pending = command; command = prevCommand; }
-		else if (command < 0xF0) prevCommand = command;
-
-		auto d1 = [&]() -> uint8_t {
-			if (pending >= 0) { auto v = (uint8_t)pending; pending = -1; return v; }
-			return *(trackPtr++);
-		};
-
-		uint8_t channel = command & 0x0F;
 		switch (command & 0xF0)
 		{
 		case 0x80:
 		{
-			uint8_t key = d1();
-			trackPtr++;
+			if (cursor.Remaining() < 2) { ended = true; break; }
+			const uint8_t key = cursor.Byte();
+			cursor.Skip(1);
 
 			if (key >= MIDI_KEYS) continue;
 
-			auto& un = unendedNotes[((size_t)key << 4) | (size_t)channel];
-			if (!un.empty())
+			const uint32_t slot = ((uint32_t)key << 4) | channel;
+			const uint32_t n = headOf(slot);
+			if (n != UINT32_MAX)
 			{
-				size_t n = un.back();
-				un.pop_back();
-				midiTrack.notes.gate[n] = currTick - midiTrack.notes.tick[n];
+				stackHead[slot] = noteNext[n];
+				const uint32_t gate = currTick - midiTrack.notes.tick[n];
+				midiTrack.notes.gate[n] = gate;
 			}
 
 			continue;
 		}
 		case 0x90:
 		{
-			uint8_t key = d1();
-			uint8_t vel = *(trackPtr++);
+			if (cursor.Remaining() < 2) { ended = true; break; }
+			const uint8_t key = cursor.Byte();
+			const uint8_t vel = cursor.Byte();
 
-			if (key >= MIDI_KEYS) continue;
+			addNoteOn(channel, key, vel);
 
-			auto& un = unendedNotes[((size_t)key << 4) | (size_t)channel];
-
+			// Dense black MIDI writes long runs of note-ons at the same tick with running
+			// status. Parsing those as one tight loop skips a VLQ and a switch per note.
 			if (vel > 0)
 			{
-				auto& notes = midiTrack.notes;
-				if (notes.tick.capacity() == 0) notes.Reserve(kNoteInitialReserve);
-				un.push_back(notes.Size());
-				notes.Emplace(chunk.index, channel, currTick, key, (uint32_t)(-1), vel);
-			}
-			else if (!un.empty())
-			{
-				size_t n = un.back();
-				un.pop_back();
-				midiTrack.notes.gate[n] = currTick - midiTrack.notes.tick[n];
+				const uint8_t status = (uint8_t)(0x90 | channel);
+				while (cursor.Remaining() >= 3 && cursor.p[0] == 0x00)
+				{
+					uint8_t runKey;
+					uint8_t runVel;
+					size_t advance;
+
+					if (cursor.p[1] < 0x80)
+					{
+						if (cursor.p[2] >= 0x80) break;
+						runKey = cursor.p[1];
+						runVel = cursor.p[2];
+						advance = 3;
+					}
+					else if (cursor.p[1] == status)
+					{
+						if (cursor.Remaining() < 4 || cursor.p[2] >= 0x80 || cursor.p[3] >= 0x80) break;
+						runKey = cursor.p[2];
+						runVel = cursor.p[3];
+						advance = 4;
+					}
+					else
+					{
+						break;
+					}
+
+					// Velocity zero is a note-off: leave it to the main loop.
+					if (runVel == 0) break;
+
+					cursor.p += advance;
+					if (((++eventCount) & 0xFFF) == 0 && !running.load(std::memory_order_relaxed))
+					{
+						ended = true;
+						break;
+					}
+					addNoteOn(channel, runKey, runVel);
+				}
 			}
 			continue;
 		}
@@ -589,12 +652,12 @@ AbstractMIDILoader::ParsedTrack MultithreadedMIDILoader::ParseTrackData(RawTrack
 		case 0xB0:
 		case 0xE0:
 		{
-			uint8_t data1 = d1();
-			uint8_t data2 = *trackPtr++;
+			if (cursor.Remaining() < 2) { ended = true; break; }
+			const uint8_t data1 = cursor.Byte();
+			const uint8_t data2 = cursor.Byte();
 
 			if (loadOnlyNotes) continue;
 
-			if (midiTrack.messages.capacity() == 0) midiTrack.messages.reserve(kEvtInitialReserve);
 			midiTrack.messages.emplace_back(
 				currTick,
 				((uint32_t)data2 << 16) | ((uint32_t)data1 << 8) | (uint32_t)command
@@ -605,10 +668,11 @@ AbstractMIDILoader::ParsedTrack MultithreadedMIDILoader::ParseTrackData(RawTrack
 		case 0xC0:
 		case 0xD0:
 		{
-			uint8_t data1 = d1();
+			if (cursor.AtEnd()) { ended = true; break; }
+			const uint8_t data1 = cursor.Byte();
+
 			if (loadOnlyNotes) continue;
 
-			if (midiTrack.messages.capacity() == 0) midiTrack.messages.reserve(kEvtInitialReserve);
 			midiTrack.messages.emplace_back(
 				currTick,
 				((uint32_t)data1 << 8) | (uint32_t)command
@@ -617,11 +681,11 @@ AbstractMIDILoader::ParsedTrack MultithreadedMIDILoader::ParseTrackData(RawTrack
 		}
 		case 0xF0:
 		{
-
 			if (command == 0xFF)
 			{
-				uint8_t type = *trackPtr++;
-				uint32_t len = ReadVLQ(trackPtr);
+				if (cursor.AtEnd()) { ended = true; break; }
+				const uint8_t type = cursor.Byte();
+				const uint32_t len = cursor.VLQ();
 
 				switch (type)
 				{
@@ -629,94 +693,84 @@ AbstractMIDILoader::ParsedTrack MultithreadedMIDILoader::ParseTrackData(RawTrack
 					ended = true;
 					continue;
 				case 0x51:
-					if (len == 3)
+					if (len == 3 && cursor.Remaining() >= 3)
 					{
-						long msec = ((long)trackPtr[0] << 16) |
-							        ((long)trackPtr[1] << 8) |
-								    ((long)trackPtr[2]);
-						if (msec == 0)
-							throw std::runtime_error("Infinity BPM");
-						double bpm = 6.0e7 / (double)msec;
-						midiTrack.tempos.emplace_back(currTick, bpm);
+						const long msec = ((long)cursor.Byte() << 16) | ((long)cursor.Byte() << 8) | (long)cursor.Byte();
+						// A zero tempo is how damaged files stop time; ignore it instead of
+						// dropping the rest of the track.
+						if (msec > 0) midiTrack.tempos.emplace_back(currTick, 6.0e7 / (double)msec);
 					}
-					trackPtr += len;
+					else
+					{
+						cursor.Skip(len);
+					}
 					continue;
 				case 0x58:
-					if (len == 4)
+					if (len == 4 && cursor.Remaining() >= 4)
 					{
-						uint8_t numerator = *(trackPtr++);
-						uint8_t denominator = (1 << (*(trackPtr++)));
-						// 3 and 4 are omitted until it's actually needed
-						trackPtr += 2;
+						const uint8_t numerator = cursor.Byte();
+						const uint8_t denominator = (uint8_t)(1 << cursor.Byte());
+						cursor.Skip(2);
 						midiTrack.timeSignatures.emplace_back(currTick, numerator, denominator);
 					}
 					else
 					{
-						trackPtr += len;
+						cursor.Skip(len);
 					}
-
 					continue;
-				case 0x0A:
+				case 0x59:
+					if (len >= 2 && cursor.Remaining() >= 2)
+					{
+						const int8_t sharpsFlats = (int8_t)cursor.Byte();
+						const bool minor = cursor.Byte() != 0;
+						cursor.Skip(len - 2);
+					}
+					else
+					{
+						cursor.Skip(len);
+					}
+					continue;
+				case 0x03:
 				{
-					std::cout << "Color events will be implemented soon" << std::endl;
-					trackPtr += len;
+					cursor.Skip(len);
 					continue;
 				}
+				case 0x0A:
+					cursor.Skip(len);
+					continue;
 				default:
-					trackPtr += len;
+					cursor.Skip(len);
 					continue;
 				}
 			}
 
 			if (command == 0xF0 || command == 0xF7)
 			{
-				uint32_t len = ReadVLQ(trackPtr);
-				trackPtr += len;
+				const uint32_t len = cursor.VLQ();
+				cursor.Skip(len);
 				continue;
 			}
 
 			if (command == 0xF2)
 			{
-				trackPtr += 2;
+				cursor.Skip(2);
 				continue;
 			}
 
 			if (command == 0xF3)
 			{
-				trackPtr++;
-				continue;
-			}
-
-			if (command >= 0xF8)
-			{
+				cursor.Skip(1);
 				continue;
 			}
 
 			continue;
 		}
+		default:
+			continue;
 		}
 	}
 
-	// close off unended notes
-	for (size_t slot = 0; slot < unendedNotes.size(); ++slot)
-	{
-		for (uint32_t n : unendedNotes[slot])
-			midiTrack.notes.gate[n] = currTick - midiTrack.notes.tick[n];
-	}
-
 	midiTrack.length = currTick;
-
-	if (midiTrack.messages.capacity() > midiTrack.messages.size()) midiTrack.messages.shrink_to_fit();
-
-	// shrink when actually necessary
-	auto& notes = midiTrack.notes;
-	if (notes.tick.capacity() > notes.tick.size())
-	{
-		notes.tick.shrink_to_fit();
-		notes.gate.shrink_to_fit();
-		notes.packed.shrink_to_fit();
-	}
-
 	return midiTrack;
 }
 

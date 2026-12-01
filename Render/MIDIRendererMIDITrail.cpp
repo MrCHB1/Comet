@@ -329,22 +329,16 @@ void MIDIRendererMIDITrail::Initialize()
 		blackKeyVAO->SetFloatAttribute(0, 3, sizeof(float) * 3, 0);
 	}
 
-	std::vector<uint8_t> blackIDs;
-	std::vector<uint8_t> whiteIDs;
-	for (uint8_t key = 0; key < MIDI_KEYS; key++)
+	size_t numBlack = 0;
+	for (int key = 0; key < MIDI_KEYS; key++)
 	{
-		bool black = KEY_IS_BLACK(key);
-		if (black) blackIDs.push_back(key);
-		else whiteIDs.push_back(key);
+		bool black = blackArr[key];
+		if (black) numBlack++;
 		keyMetas[key].MarkBlack(black);
 	}
 
-	numWhiteKeys = whiteIDs.size();
-	numBlackKeys = blackIDs.size();
-
-	int i = 0;
-	for (auto& white : whiteIDs) kbIDs[i++] = white;
-	for (auto& black : blackIDs) kbIDs[i++] = black;
+	numWhiteKeys = MIDI_KEYS - numBlack;
+	numBlackKeys = numBlack;
 
 	// white key and black key models
 	float whitekeylen = 5.0f;
@@ -510,8 +504,8 @@ void MIDIRendererMIDITrail::Initialize()
 			11 * 12 + 3, 11 * 12 + 6,
 		};
 
-		std::array<int, 52> indices{};
-		for (int i = 0; i < 52; i++)
+		std::vector<int> indices(numWhiteKeys);
+		for (int i = 0; i < numWhiteKeys; i++)
 		{
 			indices[i] = i;
 		}
@@ -679,8 +673,8 @@ void MIDIRendererMIDITrail::Initialize()
 			}
 		}
 
-		std::array<int, 32> indices{};
-		for (int i = 0; i < 32; i++)
+		std::vector<int> indices(numBlackKeys);
+		for (int i = 0; i < numBlackKeys; i++)
 		{
 			indices[i] = i;
 		}
@@ -810,19 +804,19 @@ void MIDIRendererMIDITrail::CalcKeyPosAndWidth()
 	int keyFirst = config->render.GetKeyFirst();
 	int keyLast = config->render.GetKeyLast();
 
-	float rawPos[MIDI_KEYS];
-	float rawWidth[MIDI_KEYS];
+	float rawPos[RENDER_MIDI_KEYS];
+	float rawWidth[RENDER_MIDI_KEYS];
 	float pos = 0.0f;
-	for (int i = 0; i < MIDI_KEYS; i++)
+	for (int i = 0; i < RENDER_MIDI_KEYS; i++)
 	{
 		rawPos[i] = pos;
 		pos += keyPosDiff[i % 12];
 	}
 
 	int lastIdxWhiteUnit = -1;
-	for (int j = 0; j < MIDI_KEYS; j++)
+	for (int j = 0; j < RENDER_MIDI_KEYS; j++)
 	{
-		if (KEY_IS_BLACK(j))
+		if (blackArr[j])
 		{
 			rawWidth[j] = 75.0f / 115.0f; // black key width relative to a white key step
 		}
@@ -849,13 +843,13 @@ void MIDIRendererMIDITrail::CalcKeyPosAndWidth()
 	float noteWidthBlack = noteWidth * (75.0f / 115.0f);
 
 	float firstKeyPos = rawPos[keyFirst] * noteWidth;
-	for (int i = 0; i < MIDI_KEYS; i++)
+	for (int i = 0; i < RENDER_MIDI_KEYS; i++)
 		keyPos[i] = (rawPos[i] * noteWidth - firstKeyPos) / (float)width;
 
 	int lastIdxWhite = -1;
-	for (int j = 0; j < MIDI_KEYS; j++)
+	for (int j = 0; j < RENDER_MIDI_KEYS; j++)
 	{
-		if (KEY_IS_BLACK(j))
+		if (blackArr[j])
 			keyWidth[j] = noteWidthBlack / (float)width;
 		else
 		{
@@ -1300,7 +1294,7 @@ void MIDIRendererMIDITrail::RenderKeyboard()
 	{
 		auto& kbData = keyboardData[i];
 
-		if (KEY_IS_BLACK(i))
+		if (blackArr[i])
 		{
 			ShaderBind blackKeyBind(*blackKeyProgram);
 

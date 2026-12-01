@@ -23,16 +23,17 @@
 
 #include "App/UI/Layout/ForumLayout.h"
 #include "App/Localization/Localization.h"
+#include <functional>
 
 namespace
 {
 	using namespace Comet::UI::Layout;
 
-	template <typename Enum, typename DrawContentFn>
+	template <typename Enum>
 	void DrawSubTabs(const char* id, const char* heading,
 		Enum& selected, float sidebarWidth,
 		std::initializer_list<std::pair<std::string, Enum>> tabs,
-		DrawContentFn&& drawContent)
+		std::function<void()> drawContent)
 	{
 		ImGui::PushID(id);
 
@@ -452,7 +453,8 @@ void SettingsDialog::DrawVisualTab()
 					if (setColorsFromList)
 					{
 						auto& entry = colorList->GetCurrentPalette();
-						app->GetRenderer()->LoadColors(entry.palette);
+						auto& colorAsset = app->GetRenderer()->GetColorAsset();
+						colorAsset.LoadColors(entry.palette, config->render.loopColors);
 					}
 					else if (setColorsFromPack)
 					{
@@ -511,7 +513,7 @@ void SettingsDialog::DrawVisualTab()
 							{
 								colorList->SetPalette(i);
 								config->render.paletteID = i;
-								app->GetRenderer()->GetColorAsset().LoadColors(palette.palette, true);
+								app->GetRenderer()->GetColorAsset().LoadColors(palette.palette, config->render.loopColors);
 							}
 
 							ImDrawList* dl = ImGui::GetWindowDrawList();

@@ -14,8 +14,8 @@ flat out uint meta;
 
 void main()
 {
-	int key = aKeyVelocity & 0x7F;
-	int velocity = (aKeyVelocity >> 7) & 0x7F;
+	int key = aKeyVelocity & 0xFF;
+	int velocity = (aKeyVelocity >> 8) & 0x7F;
 
 	float invKeys = 1.0f / float(totalKeys);
 	float invVelocities = 1.0f / 128.0f;
@@ -150,7 +150,7 @@ void MIDIRendererVelocities::RenderChannelKeys()
 	size_t notesPassed = 0;
 	size_t polyphony = 0;
 
-	for (uint8_t key = 0; key < MIDI_KEYS; key++)
+	for (int key = 0; key < MIDI_KEYS; key++)
 	{
 		NoteSequence& notesNote = notes[key];
 
@@ -208,7 +208,7 @@ void MIDIRendererVelocities::RenderChannelKeys()
 
 			if (noteStart > accTime) break; // no need to iterate further
 
-			size_t index = nNote + MIDI_KEYS * nChannel;
+			size_t index = (size_t)nNote + MIDI_KEYS * (size_t)nChannel;
 			velocityKeyMetas[index].MarkActive(true);
 			velocityKeyMetas[index].color = colors.GetColor(nTrack, nChannel);
 			velocityKeyMetas[index].SetKey(nNote);

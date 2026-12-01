@@ -145,8 +145,8 @@ private:
 #pragma endregion
 
 	bool noteXTableDirty = true;
-	std::array<float, MIDI_KEYS> noteXTable{};
-	std::array<KeyState, MIDI_KEYS> keyStates{};
+	std::array<float, RENDER_MIDI_KEYS> noteXTable{};
+	std::array<KeyState, RENDER_MIDI_KEYS> keyStates{};
 
 	double lastTime = 0.0f;
 	std::array<size_t, MIDI_KEYS> startBlockIDs{};

@@ -399,10 +399,10 @@ private:
     size_t numDrawWhiteKeys = 0;
     size_t numDrawBlackKeys = 0;
 
-    std::array<float, MIDI_KEYS> keyPos;
-    std::array<float, MIDI_KEYS> keyWidth;
-    std::array<RenderKeyboardKey3D, MIDI_KEYS> keyboardData;
-    std::array<KeyboardMeta3D, MIDI_KEYS> keyMetas;
+    std::array<float, RENDER_MIDI_KEYS> keyPos;
+    std::array<float, RENDER_MIDI_KEYS> keyWidth;
+    std::array<RenderKeyboardKey3D, RENDER_MIDI_KEYS> keyboardData;
+    std::array<KeyboardMeta3D, RENDER_MIDI_KEYS> keyMetas;
 
     // 1D (x across the keyboard) texture of key colours, only used for the glossy reflections
     static constexpr int KEY_GLOW_TEX_WIDTH = 1024;

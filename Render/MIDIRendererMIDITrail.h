@@ -169,10 +169,10 @@ private:
 	size_t numWhiteKeys = 0;
 	size_t numBlackKeys = 0;
 
-	std::array<float, MIDI_KEYS> keyPos{};
-	std::array<float, MIDI_KEYS> keyWidth{};
-	std::array<RenderKeyboardKeyMT, MIDI_KEYS> keyboardData{};
-	std::array<KeyboardMetaMT, MIDI_KEYS> keyMetas{};
+	std::array<float, RENDER_MIDI_KEYS> keyPos{};
+	std::array<float, RENDER_MIDI_KEYS> keyWidth{};
+	std::array<RenderKeyboardKeyMT, RENDER_MIDI_KEYS> keyboardData{};
+	std::array<KeyboardMetaMT, RENDER_MIDI_KEYS> keyMetas{};
 	#pragma endregion
 
 	#pragma region Note data

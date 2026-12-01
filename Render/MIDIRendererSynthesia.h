@@ -211,10 +211,10 @@ private:
 	float blackKeyWidth = 0.0f;
 	float whiteKeyWidth = 0.0f;
 
-	std::array<float, MIDI_KEYS> keyPos{};
-	std::array<float, MIDI_KEYS> keyWidth{};
-	std::array<size_t, MIDI_KEYS> keyNum{};
-	std::array<KeyboardState, MIDI_KEYS> keyStates{};
+	std::array<float, RENDER_MIDI_KEYS> keyPos{};
+	std::array<float, RENDER_MIDI_KEYS> keyWidth{};
+	std::array<size_t, RENDER_MIDI_KEYS> keyNum{};
+	std::array<KeyboardState, RENDER_MIDI_KEYS> keyStates{};
 
 	std::array<size_t, MIDI_KEYS> startBlockIDs;
 	long lastTime = -1;

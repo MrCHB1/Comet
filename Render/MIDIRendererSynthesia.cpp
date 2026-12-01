@@ -485,33 +485,10 @@ void MIDIRendererSynthesia::Initialize()
 #pragma region Keyboard data initialization
 	int b = 0;
 	int w = 0;
-	for (int i = 0; i < MIDI_KEYS; i++)
+	for (int i = 0; i < RENDER_MIDI_KEYS; i++)
 	{
-		if (IS_BLACK(i)) keyNum[i] = b++;
+		if (blackArr[i]) keyNum[i] = b++;
 		else keyNum[i] = w++;
-	}
-
-	std::vector<uint8_t> blackIDs;
-	blackIDs.reserve(53);
-	std::vector<uint8_t> whiteIDs;
-	whiteIDs.reserve(75);
-
-	uint8_t keyID = 0;
-	for (uint8_t key = 0; key < MIDI_KEYS; key++)
-	{
-		bool black = IS_BLACK(key);
-		if (black) blackIDs.push_back(key);
-		else whiteIDs.push_back(key);
-	}
-
-	int i = 0;
-	for (auto& white : whiteIDs)
-	{
-		kbIDs[i++] = white;
-	}
-	for (auto& black : blackIDs)
-	{
-		kbIDs[i++] = black;
 	}
 
 	// InitializeTextures();
@@ -696,19 +673,18 @@ void MIDIRendererSynthesia::GenerateKeyLayoutArrays()
 
 	float wdth;
 
-	std::array<float, MIDI_KEYS> leftArray{};
-	std::array<float, MIDI_KEYS> widthArray{};
+	std::array<float, RENDER_MIDI_KEYS> leftArray{};
+	std::array<float, RENDER_MIDI_KEYS> widthArray{};
 
-	for (int i = 0; i < MIDI_KEYS; i++)
+	for (int i = 0; i < RENDER_MIDI_KEYS; i++)
 	{
-		if (!IS_BLACK(i))
+		if (!blackArr[i])
 		{
 			leftArray[i] = keyNum[i];
 			widthArray[i] = 1.0f;
 			continue;
 		}
 
-		int _i = i + 1;
 		wdth = blackKeyScale;
 		int bknum = keyNum[i] % 5;
 		float offset = wdth * 0.5f;
@@ -719,7 +695,7 @@ void MIDIRendererSynthesia::GenerateKeyLayoutArrays()
 
 		offset -= additionalOffsets[bknum] * wdth * 0.5f;
 
-		leftArray[i] = keyNum[_i] - offset;
+		leftArray[i] = (keyNum[i - 1] + 1) - offset;
 		widthArray[i] = wdth;
 	}
 
@@ -727,7 +703,7 @@ void MIDIRendererSynthesia::GenerateKeyLayoutArrays()
 	float knmln = leftArray[keyLast - 1] + widthArray[keyLast - 1];
 	float width = knmln - knmfn;
 
-	for (int i = 0; i < MIDI_KEYS; i++)
+	for (int i = 0; i < RENDER_MIDI_KEYS; i++)
 	{
 		keyPos[i] = (leftArray[i] - knmfn) / width;
 		keyWidth[i] = widthArray[i] / width;
@@ -964,8 +940,6 @@ void MIDIRendererSynthesia::RenderDividerLines()
 	// divider lines
 	for (int i = keyFirst; i <= keyLast; i++)
 	{
-		if (i >= MIDI_KEYS) continue;
-
 		float line = keyPos[i];
 		float left = line - whiteKeyWidth * lineWidth;
 		float right = line + whiteKeyWidth * lineWidth;
@@ -987,8 +961,8 @@ void MIDIRendererSynthesia::RenderKeyboard()
 	int keyFirst = config->render.GetKeyFirst();
 	int keyLast = config->render.GetKeyLast();
 
-	if (IS_BLACK(keyFirst)) keyFirst--;
-	if (IS_BLACK(keyLast)) keyLast++;
+	if (blackArr[keyFirst]) keyFirst--;
+	if (blackArr[keyLast]) keyLast++;
 
 	const bool s9Bar = renderSettings.style == SYNTHESIA_9 || renderSettings.style == SYNTHESIA_10;
 	
@@ -1007,9 +981,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 		const float frac = 1.0f / 7.0f;
 		for (int i = keyFirst; i <= keyLast; i++)
 		{
-			if (i >= MIDI_KEYS) continue;
-
-			if (IS_BLACK(i)) continue;
+			if (blackArr[i]) continue;
 			float creamR = 1.0f;
 			float creamG = 0.98f;
 			float creamB = 0.9f;
@@ -1096,7 +1068,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 
 				if (keyStates[i].pressed)
 				{
-					if (IS_BLACK(i - 1))
+					if (blackArr[i - 1])
 					{
 						if (!keyStates[i - 2].pressed) RenderLarge();
 						if (keyStates[i - 1].pressed) RenderPressed();
@@ -1109,7 +1081,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 				}
 				else
 				{
-					if (IS_BLACK(i - 1))
+					if (blackArr[i - 1])
 					{
 						if (!keyStates[i - 1].pressed) RenderPressed();
 					}
@@ -1130,7 +1102,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 
 		for (int i = keyFirst; i <= keyLast; i++)
 		{
-			if (!IS_BLACK(i)) continue;
+			if (!blackArr[i]) continue;
 
 			size_t part = keyNum[i] % 5;
 
@@ -1160,9 +1132,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 		const float frac = 1.0f / 7.0f;
 		for (int i = keyFirst; i <= keyLast; i++)
 		{
-			if (i >= MIDI_KEYS) continue;
-
-			if (IS_BLACK(i)) continue;
+			if (blackArr[i]) continue;
 			float creamR = 1.0f;
 			float creamG = 0.98f;
 			float creamB = 0.9f;
@@ -1234,7 +1204,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 
 		for (int i = keyFirst; i <= keyLast; i++)
 		{
-			if (!IS_BLACK(i)) continue;
+			if (!blackArr[i]) continue;
 
 			float bKeyBottom = keyboardHeight / 2.65f;
 			float bKeyTop = keyTop + barSplitHeight;
@@ -1256,9 +1226,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 		const float frac = 1.0f / 7.0f;
 		for (int i = keyFirst; i <= keyLast; i++)
 		{
-			if (i >= MIDI_KEYS) continue;
-
-			if (IS_BLACK(i)) continue;
+			if (blackArr[i]) continue;
 			float creamR = 1.0f;
 			float creamG = 0.98f;
 			float creamB = 0.9f;
@@ -1323,7 +1291,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 		PushQuad(0, keyTop, 1, barH, 0, 0, 1, 1, GLOW_LAYER_BAR);
 		for (int i = keyFirst; i <= keyLast; i++)
 		{
-			if (!IS_BLACK(i)) continue;
+			if (!blackArr[i]) continue;
 
 			size_t part = keyNum[i] % 5;
 
@@ -1459,7 +1427,7 @@ void MIDIRendererSynthesia::RenderOutOfBoundNotes()
 	BufferBind notesEBOBind(*notesEBO);
 	if (notesIBO) notesIBO->Bind();
 
-	for (uint8_t id : kbIDs)
+	for (size_t id : kbIDs)
 	{
 		if (id >= keyFirst && id <= keyLast) continue;
 

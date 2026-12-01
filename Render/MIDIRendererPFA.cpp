@@ -10,8 +10,6 @@
 #include "Config/ConfigUtils.h"
 #include "App/UI/Layout/ForumLayout.h"
 
-#define NUM_WHITE_KEYS 75
-
 namespace
 {
 	using namespace Config;
@@ -111,31 +109,35 @@ void main()
 	fragColor = vec4(noteColor, 1.0);
 })";
 
-	static const char* notesCompute = R"(#version 430 core
+	static const std::string notesCompute = std::format(R"(#version 430 core
 layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
 
-struct GPUInputNote {
+struct GPUInputNote
+{{
     uint tick;
     uint gate;
     uint key;
     uint color;
-};
+}};
 
-struct RenderPFANote {
+struct RenderPFANote
+{{
     float x;
     float y;
     float cx;
     float cy;
     uint meta;
-};
+}};
 
-layout(std430, binding = 0) readonly buffer InputNotes {
+layout(std430, binding = 0) readonly buffer InputNotes
+{{
     GPUInputNote inputs[];
-};
+}};
 
-layout(std430, binding = 1) writeonly buffer OutputNotes {
+layout(std430, binding = 1) writeonly buffer OutputNotes
+{{
     RenderPFANote outputs[];
-};
+}};
 
 uniform uint tickOrigin;
 uniform float currentTickOffset;
@@ -146,13 +148,12 @@ uniform float notesCY;
 uniform float whiteCX;
 uniform bool isTimeBased;
 uniform float timeMultiplier;
-uniform float noteXTable[128];
-uniform bool blackKeys[128];
+uniform float noteXTable[{0}];
 uniform float sharpRatio;
 uniform bool roundedNoteLengths;
 
 void main()
-{
+{{
     uint id = gl_GlobalInvocationID.x;
     if (id >= inputs.length()) return;
 
@@ -169,10 +170,10 @@ void main()
 	float noteEndOffset = noteStartOffset + float(note.gate) * timeScale;
 
 	if (noteEndOffset <= 0.0 || noteStartOffset > viewRegion)
-	{
+	{{
 		outputs[id].cy = 0.0;
 		return;
-	}
+	}}
 
     float invViewRegion = 1.0 / viewRegion;
     float yDistStart = noteStartOffset * invViewRegion * notesCY;
@@ -183,13 +184,14 @@ void main()
     float noteCY     = noteBottom - noteTop;
 
 	if (roundedNoteLengths)
-	{
+	{{
 		noteBottom = roundEven(noteBottom);
 		noteCY = roundEven(noteCY);
 		noteTop = noteBottom - noteCY;
-	}
+	}}
 
-    bool isBlack = blackKeys[note.key];
+    uint k12 = note.key % 12u;
+	bool isBlack = (k12 == 1u || k12 == 3u || k12 == 6u || k12 == 8u || k12 == 10u);
     float cx = isBlack ? (whiteCX * sharpRatio) : whiteCX;
     float x = noteXTable[note.key];
 
@@ -198,7 +200,7 @@ void main()
     outputs[id].cx = cx;
     outputs[id].cy = noteCY;
     outputs[id].meta = note.color;
-})";
+}})", MIDI_KEYS);
 #pragma endregion
 }
 
@@ -352,7 +354,7 @@ void MIDIRendererPFA::Initialize()
 
 	if (supportsCompute)
 	{
-		notesComputeProgram = ShaderProgram::CreateCompute(notesCompute);
+		notesComputeProgram = ShaderProgram::CreateCompute(notesCompute.c_str());
 
 		glGenBuffers(SSBO_RING_SIZE, rawNotesSSBO);
 		for (size_t i = 0; i < SSBO_RING_SIZE; i++)
@@ -373,29 +375,6 @@ void MIDIRendererPFA::Initialize()
 	SetBarColor(config->render.GetBarColor());
 	kbWhite.SetColor(0x00FFFFFF, 0.8, 0.6);
 	kbSharp.SetColor(0x00404040, 0.5, 0.0);
-
-	std::vector<uint8_t> blackIDs;
-	blackIDs.reserve(53);
-	std::vector<uint8_t> whiteIDs;
-	whiteIDs.reserve(75);
-
-	uint8_t keyID = 0;
-	for (uint8_t key = 0; key < MIDI_KEYS; key++)
-	{
-		bool black = blackArr[key];
-		if (black) blackIDs.push_back(key);
-		else whiteIDs.push_back(key);
-	}
-
-	int i = 0;
-	for (auto& white : whiteIDs)
-	{
-		kbIDs[i++] = white;
-	}
-	for (auto& black : blackIDs)
-	{
-		kbIDs[i++] = black;
-	}
 }
 
 // Must be called after setting the key index data.
@@ -468,9 +447,6 @@ void MIDIRendererPFA::GenNoteXTable()
 		{
 			std::string xName = "noteXTable[" + std::to_string(k) + "]";
 			notesComputeProgram->SetFloat(xName.c_str(), noteXTable[k]);
-
-			std::string bName = "blackKeys[" + std::to_string(k) + "]";
-			notesComputeProgram->SetInt(bName.c_str(), blackArr[k] ? 1 : 0);
 		}
 	}
 

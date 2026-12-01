@@ -47,12 +47,12 @@ struct VelocityKeyMeta
 
 	void SetKey(uint8_t key)
 	{
-		keyVelocity = (keyVelocity & (0x7Fu << 7)) | static_cast<uint16_t>(key & 0x7Fu);
+		keyVelocity = (keyVelocity & (0x7Fu << 8)) | static_cast<uint16_t>(key & 0xFFu);
 	}
 
 	void SetVelocity(uint8_t velocity)
 	{
-		keyVelocity = (keyVelocity & 0x7Fu) | (static_cast<uint16_t>(velocity & 0x7Fu) << 7);
+		keyVelocity = (keyVelocity & 0xFFu) | (static_cast<uint16_t>(velocity & 0x7Fu) << 8);
 	}
 };
 

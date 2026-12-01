@@ -81,7 +81,7 @@ protected:
 	bool isTimeBased = false;
 
 	std::shared_ptr<NoteCounterInfo> noteCounterInfo;
-	std::array<bool, MIDI_KEYS> blackArr{};
+	std::array<bool, RENDER_MIDI_KEYS> blackArr{};
 
 	MIDIApp* app = nullptr;
 	ColorAsset colors;
@@ -92,7 +92,7 @@ protected:
 	// for 2d falling note renderers only; this helps to optimize the renderers by only giving notes that are actually above others
 	std::unique_ptr<KeyNoteIndexData> keyIndexData = nullptr;
 
-	std::array<uint8_t, MIDI_KEYS> kbIDs{};   // white keys first, then black
+	std::array<size_t, RENDER_MIDI_KEYS> kbIDs{};   // white keys first, then black
 
 	bool BeginNoteFrame(NoteFrame& f);
 	void CollectNotes(NoteFrame& f, const NoteAreaParams& area,

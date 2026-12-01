@@ -7,8 +7,10 @@
 #include <array>
 #include <future>
 #include "MIDISequence.h"
+#include "IO/MappedFile.h"
 
 class BufferedByteReader;
+class MappedFile;
 
 class MultithreadedMIDILoader : public AbstractMIDILoader
 {
@@ -40,13 +42,15 @@ private:
 	// context structure holding raw track bytes before processing
 	struct RawTrackChunk
 	{
-		size_t start;
-		size_t index;
-		size_t length;
-		// std::unique_ptr<BufferedByteReader> reader;
+		const uint8_t* data = nullptr;
+		size_t length = 0;
+		size_t index = 0;
 	};
 
 	// isolated worker task to optimize cache usage and eliminate synchronization locks
 	ParsedTrack ParseTrackData(RawTrackChunk& chunk);
 	uint32_t ReadVLQ(const uint8_t*& bytesPtr);
+
+	std::unique_ptr<MappedFile> mappedFile;
+	std::vector<uint8_t> ownedBytes;
 };

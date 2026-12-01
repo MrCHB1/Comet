@@ -49,12 +49,12 @@ struct ChannelKeyMeta
 
 	void SetKey(uint8_t key)
 	{
-		keyChannel = (keyChannel & (0xFu << 7)) | static_cast<uint16_t>(key & 0x7Fu);
+		keyChannel = (keyChannel & (0xFu << 8)) | static_cast<uint16_t>(key & 0xFFu);
 	}
 
 	void SetChannel(uint8_t channel)
 	{
-		keyChannel = (keyChannel & 0x7F) | static_cast<uint16_t>(channel & 0xFu) << 7;
+		keyChannel = (keyChannel & 0xFF) | static_cast<uint16_t>(channel & 0xFu) << 8;
 	}
 };
 

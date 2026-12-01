@@ -469,30 +469,11 @@ void MIDIRenderer::Initialize()
 
 #pragma endregion
 
-	std::array<KeyboardMeta, MIDI_KEYS> kbMetas;
+	std::array<KeyboardMeta, RENDER_MIDI_KEYS> kbMetas;
 	kbMetas.fill(KeyboardMeta(0, false, false));
-	std::vector<uint8_t> blackIDs;
-	blackIDs.reserve(53);
-	std::vector<uint8_t> whiteIDs;
-	whiteIDs.reserve(75);
-
-	uint8_t keyID = 0;
-	for (uint8_t key = 0; key < MIDI_KEYS; key++)
+	for (int key = 0; key < RENDER_MIDI_KEYS; key++)
 	{
-		bool black = KEY_IS_BLACK(key);
-		if (black) blackIDs.push_back(key);
-		else whiteIDs.push_back(key);
-		kbMetas[key].MarkBlack(black);
-	}
-
-	int i = 0;
-	for (auto& white : whiteIDs)
-	{
-		kbIDs[i++] = white;
-	}
-	for (auto& black : blackIDs)
-	{
-		kbIDs[i++] = black;
+		kbMetas[key].MarkBlack(blackArr[key]);
 	}
 
 	// bind textures
@@ -719,18 +700,18 @@ void MIDIRenderer::CalcKeyPosAndWidth()
 	int keyFirst = config->render.GetKeyFirst();
 	int keyLast = config->render.GetKeyLast();
 
-	float rawPos[MIDI_KEYS];
-	float rawWidth[MIDI_KEYS];
+	float rawPos[RENDER_MIDI_KEYS];
+	float rawWidth[RENDER_MIDI_KEYS];
 	float pos = 0.0f;
-	for (int i = 0; i < MIDI_KEYS; i++)
+	for (int i = 0; i < RENDER_MIDI_KEYS; i++)
 	{
 		rawPos[i] = pos;
 		pos += keyPosDiff[i % 12];
 	}
 	int lastIdxWhiteUnit = -1;
-	for (int j = 0; j < MIDI_KEYS; j++)
+	for (int j = 0; j < RENDER_MIDI_KEYS; j++)
 	{
-		if (KEY_IS_BLACK(j))
+		if (blackArr[j])
 		{
 			rawWidth[j] = 75.0f / 115.0f; // black key width relative to a white key step
 		}
@@ -757,13 +738,13 @@ void MIDIRenderer::CalcKeyPosAndWidth()
 	keyboardHeight = std::max(keyboardHeightBlack, keyboardHeightWhite) + 1.0f / float(height);
 
 	float firstKeyPos = rawPos[keyFirst] * noteWidth;
-	for (int i = 0; i < MIDI_KEYS; i++)
+	for (int i = 0; i < RENDER_MIDI_KEYS; i++)
 		keyPos[i] = (rawPos[i] * noteWidth - firstKeyPos) / (float)width;
 
 	int lastIdxWhite = -1;
-	for (int j = 0; j < MIDI_KEYS; j++)
+	for (int j = 0; j < RENDER_MIDI_KEYS; j++)
 	{
-		if (KEY_IS_BLACK(j))
+		if (blackArr[j])
 			keyWidth[j] = noteWidthBlack / (float)width;
 		else
 		{
@@ -801,9 +782,8 @@ void MIDIRenderer::UpdateKeyboardInstance()
 
 	if (!keyboardDirty) return;
 
-	// for (int i = 0; i < 128; i++)
 	int i = 0;
-	for (uint8_t id : kbIDs)
+	for (size_t id : kbIDs)
 	{
 		float left = keyPos[id];
 		float right = keyPos[id] + keyWidth[id];
@@ -868,7 +848,7 @@ void MIDIRenderer::RenderKeyboard()
 			6,
 			GL_UNSIGNED_INT,
 			nullptr,
-			MIDI_KEYS
+			RENDER_MIDI_KEYS
 		);
 
 		// after drawing reset keyboard state
