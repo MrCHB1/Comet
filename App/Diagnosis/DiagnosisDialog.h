@@ -11,27 +11,19 @@ class MIDIApp;
 class DiagnosisDialog : public Dialog
 {
 public:
-	DiagnosisDialog(MIDIApp* app) : Dialog("diagnosis"), app(app)
-	{
-		diagnosisInfoPanel = new DiagnosisPanel(app);
-		timer = std::make_unique<IntervalThread>(16, [this]() {
-			if (!isRunning) timer->Stop();
-			diagnosisInfoPanel->Update();
-		});
-	}
-
+	DiagnosisDialog(MIDIApp* app);
 	~DiagnosisDialog()
 	{
 		Stop();
 	}
 
-	const char* GetTitle() override
+	const char* GetTitleTranslationKey() override
 	{
-		return "Diagnose MIDI";
+		return "dialog.diagnose.title";
 	}
 
 	void DrawContent() override;
-	void Start(const char* path);
+	void Start(const std::string& path);
 private:
 	void SetRunning(bool running)
 	{
@@ -40,9 +32,7 @@ private:
 	}
 	void Stop()
 	{
-		bool expected = true;
-		if (!isRunning) return;
-		if (timer) timer->Stop();
+		if (diagnoses) diagnoses->Stop();
 		if (worker.joinable()) worker.join();
 	}
 

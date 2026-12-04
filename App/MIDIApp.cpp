@@ -256,6 +256,16 @@ void MIDIApp::DrawIntroWatermark()
 template <typename T>
 void MIDIApp::SetRenderer()
 {
+	GLFWwindow* mainHandle = mainWindow ? mainWindow->GetInternalWindow() : nullptr;
+	if (mainHandle && glfwGetCurrentContext() == mainHandle)
+		ApplyRenderer<T>();                                    // startup, menu items, shortcuts
+	else
+		pendingRenderer = [this]() { ApplyRenderer<T>(); };    // called from a dialog's context
+}
+
+template <typename T>
+void MIDIApp::ApplyRenderer()
+{
 	static_assert(std::is_base_of_v<AbstractMIDIRenderer, T>, "T must derive from AbstractMIDIRenderer");
 
 	int width = config.render.GetWidth();
@@ -317,14 +327,28 @@ void MIDIApp::SetRenderer()
 	else colorAsset.RestoreColors();
 }
 
-template void MIDIApp::SetRenderer<MIDIRendererPFA>();
-template void MIDIApp::SetRenderer<MIDIRendererSynthesia>();
-template void MIDIApp::SetRenderer<MIDIRenderer>();
-template void MIDIApp::SetRenderer<MIDIRendererEnhanced>();
-template void MIDIApp::SetRenderer<MIDIRendererMIDITrail>();
-template void MIDIApp::SetRenderer<MIDIRendererChannels>();
-template void MIDIApp::SetRenderer<MIDIRendererVelocities>();
-template void MIDIApp::SetRenderer<MIDIRendererCounter>();
+void MIDIApp::ApplyPendingRenderer()
+{
+	if (!pendingRenderer) return;
+	auto fn = std::move(pendingRenderer);
+	pendingRenderer = nullptr;
+	fn();
+}
+
+#define TEMPLATE_FOR_RENDERERS(name) \
+	template void name<MIDIRendererPFA>(); \
+	template void name<MIDIRendererSynthesia>(); \
+	template void name<MIDIRenderer>(); \
+	template void name<MIDIRendererEnhanced>(); \
+	template void name<MIDIRendererMIDITrail>(); \
+	template void name<MIDIRendererChannels>(); \
+	template void name<MIDIRendererVelocities>(); \
+	template void name<MIDIRendererCounter>()
+
+TEMPLATE_FOR_RENDERERS(MIDIApp::SetRenderer);
+TEMPLATE_FOR_RENDERERS(MIDIApp::ApplyRenderer);
+
+#undef TEMPLATE_FOR_RENDERERS
 
 // called after glfw/glad initialization has finished, and is safe to load stuff, such as images, for rendering
 void MIDIApp::LoadResources()

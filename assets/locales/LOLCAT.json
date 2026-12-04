@@ -37,6 +37,8 @@
     "dialog.yes": "YEZ",
     "dialog.no": "NOES",
 
+    "dialog.loading.title": "I IZ LOADIN...",
+
     "dialog.render.title": "RENDR VIDEO",
     "dialog.render.input": "INPUT",
     "dialog.render.input.ffmpeg": "THE FFMPEG THINGY",

@@ -54,6 +54,12 @@ public:
 	template <typename T>
 	void SetRenderer();
 
+	template <typename T>
+	void ApplyRenderer();
+
+	void ApplyPendingRenderer();
+	std::function<void()> pendingRenderer;
+
 	bool IsGLReady() const;
 	void LoadResources();
 	void LoadColorPalettes();

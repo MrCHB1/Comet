@@ -6,6 +6,9 @@
 
 void DiagnosisPanel::SetDiagnoses(std::shared_ptr<Diagnoses> diagnoses)
 {
+	statusLocked = false;
+	statusLabel.clear();
+
 	this->diagnoses = diagnoses;
 	lastRunningIdx = 0;
 	started = -1L;
@@ -48,12 +51,12 @@ void DiagnosisPanel::Draw()
 {
 	ImGui::BeginChild("##fileName", ImVec2(300, ImGui::GetTextLineHeightWithSpacing() * 2.5), 0, ImGuiWindowFlags_HorizontalScrollbar);
 	ImGui::SetWindowFontScale(2.0f);
-	ImGui::Text(titleLabel.c_str());
+	ImGui::TextUnformatted(titleLabel.c_str());
 	ImGui::SetWindowFontScale(1.0f);
 	ImGui::EndChild();
 	ImGui::Spacing();
 
-	ImGui::Text(statusLabel.c_str());
+	ImGui::TextUnformatted(statusLabel.c_str());
 	ImGui::Separator();
 
 	for (auto &field_view : topLevelViews)
@@ -68,58 +71,42 @@ void DiagnosisPanel::Draw()
 
 void DiagnosisPanel::Update()
 {
-	long currTimeMillis = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();;
+	if (!diagnoses) return;
+	const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::system_clock::now().time_since_epoch()).count();
 
-	bool isRunning = diagnoses->IsRunning();
-	int runningIdx = diagnoses->GetDiagnosisRunningIdx();
-	std::vector<double> prog(diagnoses->GetDiagnosisCount());
+	const int count = diagnoses->GetDiagnosisCount();
+	if (count <= 0) return;
+	const bool isRunning = diagnoses->IsRunning();
+	const int runningIdx = std::clamp(diagnoses->GetDiagnosisRunningIdx(), 0, count - 1);
 
-	/*for (int i = lastRunningIdx, l = isRunning ? runningIdx : diagnoses->GetDiagnosisCount(); i < l; i++)
-	{
-		ADiagnosis* d = diagnoses->GetDiagnosis(i);
-		// AddWarnings(d->GetWarnings());
-	}*/
-
-	for (int j = 0; j < diagnoses->GetDiagnosisCount(); j++)
+	std::vector<double> prog(count);
+	for (int j = 0; j < count; j++)
 	{
 		ADiagnosis* d = diagnoses->GetDiagnosis(j);
-		auto* p = &(progs[d]);
 		prog[j] = d->GetProgress();
 		progs[d] = (j == runningIdx) ? prog[j] : (j < runningIdx ? 1 : 0);
 	}
+	for (auto& [f, v] : fields) v->Update();
 
-	for (auto& [f, v] : fields)
+	if (!statusLocked)
 	{
-		v->Update();
-	}
+		if (isRunning)
+		{
+			const double p = prog[runningIdx];
+			if (runningIdx != lastRunningIdx) started = (p < 0) ? -1 : now;
+			else if (started == -1 && p >= 0) started = now;
 
-	if (isRunning)
-	{
-		if (runningIdx == lastRunningIdx)
-		{
-			if (started == -1L && prog[runningIdx] >= 0)
-				started = currTimeMillis;
+			if (started == -1 || p <= 0) statusLabel = "Preparing diagnosis";
+			else
+			{
+				int64_t elapsed = now - started;
+				int64_t total = (int64_t)(elapsed / p);
+				int64_t remaining = std::max<int64_t>(0, total - elapsed) + 1000;
+				statusLabel = std::to_string(remaining / 1000) + "s remaining";
+			}
 		}
-		else
-		{
-			started = (prog[runningIdx] < 0) ? -1L : currTimeMillis;
-		}
-
-		if (started == -1L)
-		{
-			statusLabel = "Preparing diagnosis";
-		}
-		else
-		{
-			long elapsed = currTimeMillis - started;
-			long total = (long)(elapsed / prog[runningIdx]);
-			long remaining = total - elapsed + 1000L;
-			statusLabel = std::to_string(remaining / 1000L) + "s remaining";
-		}
-	}
-	else
-	{
-		statusLabel = "Diagnosis Finished!";
+		else statusLabel = "Diagnosis Finished!";
 	}
 	lastRunningIdx = runningIdx;
 }

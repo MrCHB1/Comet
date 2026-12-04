@@ -14,6 +14,10 @@ endif()
 
 project(Comet LANGUAGES C CXX)
 
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
+
 # Match the default vcpkg x64-windows triplet: /MD in Release, /MDd in Debug.
 set(CMAKE_MSVC_RUNTIME_LIBRARY
     "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
@@ -277,11 +281,17 @@ add_executable(Comet
 
     # --- ColorPalette --------------------------------------------------------
     ColorPalette/ColorPaletteList.cpp
-  "App/UI/Layout/ForumLayout.cpp" "U32Vec.h" "App/Localization/Localization.cpp" "IO/MappedFile.cpp")
+  "App/UI/Layout/ForumLayout.cpp" "U32Vec.h" "App/Localization/Localization.cpp" "IO/MappedFile.cpp" "App/WindowSystem.cpp")
 
 target_precompile_headers(Comet PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/pch.h"
 )
+
+if (APPLE)
+    target_sources(Comet PRIVATE App/NativeOwner.mm)
+else()
+    target_sources(Comet PRIVATE App/NativeOwner.cpp)
+endif()
 
 set_source_files_properties(
     ResourcePack/FolderResourcePack.cpp

@@ -78,9 +78,17 @@ namespace
 	};
 }
 
+SettingsDialog::SettingsDialog(MIDIApp* app)
+	: Dialog("settingsDialog", app->GetLocalization()), app(app)
+{ }
+
 void SettingsDialog::DrawContent()
 {
-	Localization* localization = app->GetLocalization();
+	// live-update the title (this was an issue with imgui modal dialogs
+	std::string translatedTitle = TRANSLATE(GetTitleTranslationKey());
+	std::string currentTitle = window->GetTitle();
+	if (currentTitle != translatedTitle)
+		window->SetTitle(translatedTitle);
 
 	const float footerHeight =
 		ImGui::GetFrameHeightWithSpacing() + 2.0f * ImGui::GetStyle().ItemSpacing.y;
@@ -137,7 +145,7 @@ void SettingsDialog::DrawContent()
 	ImGui::Separator();
 	if (ImGui::Button(TRANSLATE("dialog.applyclose").c_str()))
 	{
-		ImGui::CloseCurrentPopup();
+		Close();
 	}
 }
 
@@ -182,7 +190,9 @@ void SettingsDialog::DrawAppTab()
 							for (const auto& lang : localization->GetLanguageList())
 							{
 								if (ImGui::Selectable(lang.label.c_str(), lang.id == curr->id))
+								{
 									app->SetLanguage(lang.id);
+								}
 							}
 
 							ImGui::EndCombo();
@@ -197,7 +207,7 @@ void SettingsDialog::DrawAppTab()
 						if (ImGui::Checkbox("", &vsync))
 						{
 							config->render.SetVSync(vsync);
-							glfwSwapInterval(vsync);
+							ownerWindow->SetVSync(vsync);
 						}
 					});
 
@@ -241,6 +251,10 @@ void SettingsDialog::DrawAppTab()
 
 					if (ImGui::Selectable("##themeBtn", isSelected, 0, ImVec2(width, height)))
 					{
+						// temporarily hand off context to main window
+						ImGuiContext* ctx = window->Context();
+						ImGui::SetCurrentContext(ownerWindow->Context());
+
 						app->GetThemeList()->SetThemeAndApply(themeIdx);
 
 						ThemeInfo& themeInfo = themePtr->info;
@@ -250,6 +264,7 @@ void SettingsDialog::DrawAppTab()
 							<< "  Version: " << themeInfo.version << std::endl;
 
 						config->app.currThemeID = themeIdx;
+						ImGui::SetCurrentContext(ctx);
 					}
 
 					bool isHovered = ImGui::IsItemHovered();

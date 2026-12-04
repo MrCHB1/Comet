@@ -7,11 +7,11 @@ class MIDIApp;
 class SettingsDialog : public Dialog
 {
 public:
-	SettingsDialog(MIDIApp* app) : Dialog("settingsDialog"), app(app) {}
-	const char* GetTitle() override { return "Settings"; }
+	SettingsDialog(MIDIApp* app);
+	const char* GetTitleTranslationKey() override { return "dialog.settings.title"; }
 	void DrawContent() override;
 	ImVec2 GetInitialSize() override { return ImVec2(760.0f, 650.0f); }
-	ImGuiWindowFlags GetWindowFlags() override { return ImGuiWindowFlags_NoSavedSettings; }
+	// ImGuiWindowFlags GetWindowFlags() override { return ImGuiWindowFlags_NoSavedSettings; }
 private:
 	MIDIApp* app;
 

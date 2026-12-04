@@ -31,6 +31,10 @@ const char* FFMPEG_DOWNLOAD_URL = "https://ffmpeg.org/download.html";
 	if (n < a) n = a; \
 	if (n > b) n = b;
 
+RenderVideoDialog::RenderVideoDialog(MIDIApp* app)
+    : Dialog("renderVideo", app->GetLocalization()), app(app)
+{ }
+
 void RenderVideoDialog::OnOpen()
 {
 	DetectFFmpeg();
@@ -38,7 +42,7 @@ void RenderVideoDialog::OnOpen()
 
 void RenderVideoDialog::OnRegister()
 {
-	// gpuEncoder = std::make_unique<FFmpegGPU>();
+
 }
 
 void RenderVideoDialog::DetectFFmpeg()
@@ -476,6 +480,7 @@ void RenderVideoDialog::DrawContent()
     if (ImGui::Button(TRANSLATE("dialog.render.renderbtn").c_str(), ImVec2(-FLT_MIN, 0)))
     {
         app->RenderMIDIVideo(renderSettings);
+        Close();
     }
 
     if (ImGui::IsItemHovered())
@@ -495,6 +500,6 @@ void RenderVideoDialog::DrawContent()
 
     if (ImGui::Button(TRANSLATE("dialog.close").c_str()))
     {
-        ImGui::CloseCurrentPopup();
+        Close();
     }
 }

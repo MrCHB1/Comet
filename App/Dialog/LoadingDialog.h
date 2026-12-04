@@ -6,14 +6,14 @@
 class LoadingDialog : public Dialog
 {
 public:
-	LoadingDialog(MIDIApp* app) : Dialog("loading"), app(app)
+	LoadingDialog(MIDIApp* app) : Dialog("loading", app->GetLocalization()), app(app)
 	{
 		prog = app->GetProgress();
 	}
 
-	const char* GetTitle() override
+	const char* GetTitleTranslationKey() override
 	{
-		return "Loading...";
+		return "dialog.loading.title";
 	}
 
 	void DrawContent() override;

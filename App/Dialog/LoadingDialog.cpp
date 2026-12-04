@@ -20,7 +20,7 @@ void LoadingDialog::DrawContent()
 				ImGui::ProgressBar(pVal, ImVec2(0.0f, 0.0f));
 		}
 
-		if (ImGui::Button("Cancel"))
+		if (ImGui::Button(TRANSLATE("dialog.cancel").c_str()))
 		{
 			prog->Stop();
 			pendingClose = true;
@@ -35,6 +35,6 @@ void LoadingDialog::DrawContent()
 
 	if (pendingClose)
 	{
-		ImGui::CloseCurrentPopup();
+		Close();
 	}
 }

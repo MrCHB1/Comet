@@ -9,19 +9,19 @@ class MIDIApp;
 class RenderVideoDialog : public Dialog
 {
 public:
-	RenderVideoDialog(MIDIApp* app) : Dialog("renderVideo"), app(app) {}
-	const char* GetTitle() override
+	RenderVideoDialog(MIDIApp* app);
+	const char* GetTitleTranslationKey() override
 	{
-		return "Render Video";
+		return "dialog.render.title";
 	}
 	void DrawContent() override;
 	void OnOpen() override;
 	void OnRegister() override;
 	ImVec2 GetInitialSize() override { return ImVec2(760.0f, 650.0f); }
-	ImGuiWindowFlags GetWindowFlags() override
+	/*ImGuiWindowFlags GetWindowFlags() override
 	{
 		return ImGuiWindowFlags_None;
-	}
+	}*/
 
 	RenderSettings renderSettings;
 private:

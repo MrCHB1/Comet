@@ -37,6 +37,8 @@
     "dialog.yes": "Yes",
     "dialog.no": "No",
 
+    "dialog.loading.title": "Loading...",
+
     "dialog.render.title": "Render video",
     "dialog.render.input": "Input",
     "dialog.render.input.ffmpeg": "FFmpeg executable",

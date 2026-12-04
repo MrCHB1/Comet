@@ -1,3 +1,4 @@
+#pragma once
 #include "MenuItem.h"
 
 class MenuBuilder
