@@ -2069,7 +2069,7 @@ void MIDIRendererEnhanced::UpdateGIEmitters()
 
     // keyboardData still holds this frame's pressed flag + colour (the flags in keyMetas are
     // already cleared by now), and it is exactly what the keys themselves are drawn with
-    for (int i = 0; i < MIDI_KEYS; i++)
+    for (int i = 0; i < RENDER_MIDI_KEYS; i++)
     {
         const RenderKeyboardKey3D& k = keyboardData[i];
         if (!(k.meta & KeyboardMeta3D::META_PRESSED)) continue;
@@ -2124,10 +2124,11 @@ void MIDIRendererEnhanced::UpdateKeyboardInstance(double deltaTime)
     int i = 0;
     for (size_t id : kbIDs)
     {
+        const int slot = i++;
         if (id >= MIDI_KEYS) continue; // don't bother updating outside of the actual key range
 
         float targetPress = keyMetas[id].pressed ? 1.0f : 0.0f;
-        float currentPress = keyboardData[i].pressFactor;
+        float currentPress = keyboardData[slot].pressFactor;
         float& velocity = keyMetas[id].velocity;
 
         bool pressing = targetPress > currentPress;
@@ -2158,18 +2159,17 @@ void MIDIRendererEnhanced::UpdateKeyboardInstance(double deltaTime)
         }
 
         const uint32_t newMeta = keyMetas[id].GetMeta();
-        if (currentPress != newPress || keyboardData[i].meta != newMeta)
+        if (currentPress != newPress || keyboardData[slot].meta != newMeta)
         {
             needsUpload = true;
         }
 
-        keyboardData[i].left = keyPos[id];
-        keyboardData[i].right = keyPos[id] + keyWidth[id];
-        keyboardData[i].pressFactor = newPress;
-        keyboardData[i].meta = keyMetas[id].GetMeta();
+        keyboardData[slot].left = keyPos[id];
+        keyboardData[slot].right = keyPos[id] + keyWidth[id];
+        keyboardData[slot].pressFactor = newPress;
+        keyboardData[slot].meta = keyMetas[id].GetMeta();
 
         keyMetas[id].MarkPressed(false);
-        i++;
     }
 
     if (needsUpload || keyboardDirty)

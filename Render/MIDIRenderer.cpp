@@ -754,7 +754,11 @@ void MIDIRenderer::CalcKeyPosAndWidth()
 		}
 	}
 
-	keyWidth[keyLast] = 1.0f - keyPos[keyLast];
+	if (lastIdxWhite != -1)
+		keyWidth[lastIdxWhite] = rawWidth[lastIdxWhite] * noteWidth / (float)width;
+	
+	if (!blackArr[keyLast])
+		keyWidth[keyLast] = 1.0f - keyPos[keyLast];
 
 	float widthScale = (float)(width) / 1280.0f;
 	float unscaledWhiteKeyGap = pack->GetKeyboardInfo()->whiteKeyGap;
