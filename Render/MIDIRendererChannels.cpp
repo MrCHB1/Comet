@@ -180,35 +180,21 @@ void MIDIRendererChannels::RenderChannelKeys()
 	{
 		NoteSequence& notesNote = notes[key];
 
-		size_t noteBegin = startRenderIDs[key];
-
 		// we still must incorporate culling logic if we want the renderer to be efficient
-		if (lastTime < time)
+		size_t noteBegin = startRenderIDs[key];
+		if (lastTime != time)
 		{
-			while (noteBegin < notesNote.Size())
+			if (lastTime > 0) noteBegin = 0;
+			for (; noteBegin < notesNote.Size(); ++noteBegin)
 			{
-				double noteEnd = isTimeBased
-					? (double)(notesNote.tick[noteBegin] + notesNote.gate[noteBegin]) * invTimeMultiplier
-					: (double)(notesNote.tick[noteBegin] + notesNote.gate[noteBegin]);
+				double noteEnd = (double)notesNote.tick[noteBegin] + (double)notesNote.gate[noteBegin];
+				if (isTimeBased) noteEnd *= invTimeMultiplier;
 
-				if (noteEnd > accTime) break; // Note is still on screen
-				++noteBegin;
+				if (noteEnd > accTime)
+					break;
 			}
 		}
-		else if (lastTime > time)
-		{
-			while (noteBegin > 0)
-			{
-				size_t prev = noteBegin - 1;
-				double noteEnd = isTimeBased
-					? (double)(notesNote.tick[prev] + notesNote.gate[prev]) * invTimeMultiplier
-					: (double)(notesNote.tick[prev] + notesNote.gate[prev]);
 
-				if (noteEnd <= accTime) break;
-				--noteBegin;
-			}
-		}
-		
 		startRenderIDs[key] = noteBegin;
 		notesPassed += noteBegin;
 

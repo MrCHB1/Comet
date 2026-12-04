@@ -8,7 +8,8 @@ layout (location = 0) in vec2 aPos;
 layout (location = 1) in int aKeyVelocity;
 layout (location = 2) in uint aMeta;
 
-uniform int totalKeys;
+uniform int keyFirst;
+uniform int keyLast;
 
 flat out uint meta;
 
@@ -17,11 +18,11 @@ void main()
 	int key = aKeyVelocity & 0xFF;
 	int velocity = (aKeyVelocity >> 8) & 0x7F;
 
-	float invKeys = 1.0f / float(totalKeys);
+	float invKeys = 1.0f / float(keyLast - keyFirst);
 	float invVelocities = 1.0f / 128.0f;
 
-	float left = float(key) * invKeys;
-	float right = float(key + 1) * invKeys;
+	float left = float(key - keyFirst) * invKeys;
+	float right = float(key - keyFirst + 1) * invKeys;
 
 	float bottom = float(velocity) * invVelocities;
 	float top = float(velocity + 1) * invVelocities;
@@ -150,36 +151,32 @@ void MIDIRendererVelocities::RenderChannelKeys()
 	size_t notesPassed = 0;
 	size_t polyphony = 0;
 
+	MIDIPlayerConfig* config = app->GetConfig();
+	int keyFirst = config->render.GetKeyFirst();
+	int keyLast = config->render.GetKeyLast();
+
+	{
+		ShaderBind bind(*velocityProgram);
+		velocityProgram->SetInt("keyFirst", keyFirst);
+		velocityProgram->SetInt("keyLast", keyLast);
+	}
+
 	for (int key = 0; key < MIDI_KEYS; key++)
 	{
 		NoteSequence& notesNote = notes[key];
 
-		size_t noteBegin = startRenderIDs[key];
-
 		// we still must incorporate culling logic if we want the renderer to be efficient
-		if (lastTime < time)
+		size_t noteBegin = startRenderIDs[key];
+		if (lastTime != time)
 		{
-			while (noteBegin < notesNote.Size())
+			if (lastTime > 0) noteBegin = 0;
+			for (; noteBegin < notesNote.Size(); ++noteBegin)
 			{
-				double noteEnd = isTimeBased
-					? (double)(notesNote.tick[noteBegin] + notesNote.gate[noteBegin]) * invTimeMultiplier
-					: (double)(notesNote.tick[noteBegin] + notesNote.gate[noteBegin]);
+				double noteEnd = (double)notesNote.tick[noteBegin] + (double)notesNote.gate[noteBegin];
+				if (isTimeBased) noteEnd *= invTimeMultiplier;
 
-				if (noteEnd > accTime) break; // Note is still on screen
-				++noteBegin;
-			}
-		}
-		else if (lastTime > time)
-		{
-			while (noteBegin > 0)
-			{
-				size_t prev = noteBegin - 1;
-				double noteEnd = isTimeBased
-					? (double)(notesNote.tick[prev] + notesNote.gate[prev]) * invTimeMultiplier
-					: (double)(notesNote.tick[prev] + notesNote.gate[prev]);
-
-				if (noteEnd <= accTime) break;
-				--noteBegin;
+				if (noteEnd > accTime)
+					break;
 			}
 		}
 
@@ -208,7 +205,7 @@ void MIDIRendererVelocities::RenderChannelKeys()
 
 			if (noteStart > accTime) break; // no need to iterate further
 
-			size_t index = (size_t)nNote + MIDI_KEYS * (size_t)nChannel;
+			size_t index = (size_t)nNote + MIDI_KEYS * (size_t)nVel;
 			velocityKeyMetas[index].MarkActive(true);
 			velocityKeyMetas[index].color = colors.GetColor(nTrack, nChannel);
 			velocityKeyMetas[index].SetKey(nNote);
@@ -230,23 +227,24 @@ void MIDIRendererVelocities::RenderChannelKeys()
 		numActive++;
 	}
 
-	if (numActive == 0) return;
-
-	ShaderBind shader(*velocityProgram);
-
-	VertexArrayBind vaoBind(*velocityVAO);
-	BufferBind vboBind(*velocityVBO);
-	BufferBind eboBind(*velocityEBO);
-	BufferBind iboBind(*velocityIBO);
-
-	glBufferSubData(GL_ARRAY_BUFFER, 0, numActive * sizeof(RenderVelocityKey), renderVelocityKeys.data());
-	glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr, numActive);
-
-	// reset the key activeness
-
-	for (auto& meta : velocityKeyMetas)
+	if (numActive > 0)
 	{
-		meta.MarkActive(false);
+		ShaderBind shader(*velocityProgram);
+
+		VertexArrayBind vaoBind(*velocityVAO);
+		BufferBind vboBind(*velocityVBO);
+		BufferBind eboBind(*velocityEBO);
+		BufferBind iboBind(*velocityIBO);
+
+		glBufferSubData(GL_ARRAY_BUFFER, 0, numActive * sizeof(RenderVelocityKey), renderVelocityKeys.data());
+		glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr, numActive);
+
+		// reset the key activeness
+
+		for (auto& meta : velocityKeyMetas)
+		{
+			meta.MarkActive(false);
+		}
 	}
 
 	// update the info
