@@ -45,15 +45,28 @@
 #include "IntroWatermark.h"
 #include "stb_image.h"
 
+#include "Debug/Logger.h"
+
+namespace
+{
+	// REFACTOR: one caller per translation unit; Debug/Logger.h stays out of pch.h by design.
+	static inline Logger::LogCaller logger = Logger::GetCaller("MIDIApp");
+}
+
 MIDIApp::MIDIApp(MainWindow* mainWindow)
 {
+	// REFACTOR: per-step Debug logging for startup. NOTE: `this->mainWindow` is only assigned at the
+	// end of the constructor, so nothing here may dereference it.
 	config = MIDIPlayerConfig{};
+	logger.Debug("MIDIApp init: loading config");
 	config.LoadConfigOrDefault();
 
 	localization = std::make_unique<Localization>();
+	logger.Debug("MIDIApp init: preloading languages");
 	localization->PreloadLanguages();
 	SetLanguage(config.app.language);
 
+	logger.Debug("MIDIApp init: creating render view, timer and navigation bar");
 	renderView = std::make_shared<RenderView>();
 	timer = std::make_shared<MIDITimer>();
 	navigationBar = std::make_unique<NavigationBar>(this, renderView.get());
@@ -62,9 +75,11 @@ MIDIApp::MIDIApp(MainWindow* mainWindow)
 	// initialize overlays
 	overlays.emplace_back(std::make_unique<NoteCounterRenderer>(noteCounterInfo, this));
 	overlays.emplace_back(std::make_unique<StatsOverlayRenderer>(this));
+	logger.Debug("MIDIApp init: loading models");
 	Models::LoadModels();
 
 	this->mainWindow = mainWindow;
+	logger.Info("MIDIApp initialized");
 }
 
 MIDIApp::~MIDIApp()
@@ -86,7 +101,12 @@ MIDIApp::~MIDIApp()
 void MIDIApp::SetLanguage(const std::string& id)
 {
 	std::string lang = id;
-	if (!localization->LanguageExists(id)) lang = "en-US";
+	// REFACTOR: the silent en-US fallback made a missing language impossible to diagnose.
+	if (!localization->LanguageExists(id))
+	{
+		logger.Warn("Language \"{}\" is unavailable - falling back to en-US", id);
+		lang = "en-US";
+	}
 
 	config.app.language = lang;
 	localization->LoadLanguage(lang);
@@ -130,11 +150,12 @@ void MIDIApp::LoadMIDI(const char* path)
 			seq = loader->Load(config->midi.timeBasedLoading);
 			long endMs = static_cast<long>(Utils::GetCurrTime<std::chrono::milliseconds>());
 
-			std::cout << "Loaded in " << (endMs - startMs) << "ms" << std::endl;
+			logger.Info("Loaded {} in {} ms", pathStr, endMs - startMs);
 		}
 		catch (const std::runtime_error& e)
 		{
-			std::cout << "An error occured while loading the MIDI.\n" << e.what() << std::endl;
+			// REFACTOR: was a raw stdout print; loading failures are errors and belong on stderr.
+			logger.Error("Failed to load {}: {}", pathStr, e.what());
 
 			if (this->prog == loader.get())
 				this->prog = nullptr;
@@ -154,6 +175,8 @@ void MIDIApp::LoadMIDI(const char* path)
 			seq->SetSequenceID(MIDISequence::NextSequenceID()); // will be used for rebuilding key index data
 
 			loader->SetName("Building note index...");
+			// Phase only - the per-key loop below stays silent for performance.
+			logger.Debug("MIDI phase: building the note index");
 			auto data = std::make_unique<KeyNoteIndexData>();
 			data->sourceSequenceID = seq->GetSequenceID();
 
@@ -174,6 +197,7 @@ void MIDIApp::LoadMIDI(const char* path)
 
 			this->pendingSeq = std::move(seq);
 			this->hasPendingSeq.store(true);
+			logger.Info("MIDI ready for playback: {}", this->pendingTitle);
 		}
 
 		this->loading.store(false);
@@ -431,7 +455,8 @@ void MIDIApp::LoadIntroLogo()
 	unsigned char* px = stbi_load("./assets/icons/icon512.png", &w, &h, &channels, 4);
 	if (!px)
 	{
-		std::cout << "Failed to load intro logo." << std::endl;
+		// REFACTOR: non-fatal resource miss, so Warn rather than Error; routed through the logger.
+		logger.Warn("Failed to load the intro logo (assets/icons/icon512.png) - skipping the intro image");
 		return;
 	}
 

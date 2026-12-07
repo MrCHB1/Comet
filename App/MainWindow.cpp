@@ -26,10 +26,21 @@
 
 #include "icon32.hpp"
 
+#include "Debug/Logger.h"
+
+namespace
+{
+	// REFACTOR: one caller per translation unit, matching the WindowSystem/Localization convention.
+	static inline Logger::LogCaller logger = Logger::GetCaller("MainWindow");
+}
+
 MainWindow::MainWindow(const char* title)
 {
 	this->title = std::string(title);
+	// REFACTOR: one Debug line per construction step so a hung/failed startup can be localised.
+	logger.Debug("MainWindow init: update checker");
 	updateChecker = std::make_unique<UpdateChecker>();
+	logger.Debug("MainWindow init: MIDIApp");
 	midiApp = std::make_unique<MIDIApp>(this);
 
 	// glfw + GL + glad + ImGui context + backends all happen inside OpenWindow
@@ -40,25 +51,33 @@ MainWindow::MainWindow(const char* title)
 	state.height = cfg->render.GetHeight();
 	state.rootPanel = false; // the renderer owns the main framebuffer
 
+	logger.Debug("MainWindow init: opening the main window (GLFW + GL + glad + ImGui)");
 	mainWindow = windowSystem.OpenWindow(std::move(state));
 	if (!mainWindow)
 	{
-		std::cerr << "Failed to create main window" << std::endl;
+		// REFACTOR: was an stderr print; routed through the logger like every other startup failure.
+		logger.Error("Failed to create the main window - startup aborted");
 		return;
 	}
 	mainWindow->SetOnResize([this](int w, int h) { midiApp->OnResize(w, h); });
 
 	// these need a current ImGui context, which now exists
+	logger.Debug("MainWindow init: themes");
 	CometDefaultThemes::InitializeDefaultThemes();
 	InitializeTheme();
+	logger.Debug("MainWindow init: font atlas");
 	midiApp->BuildFontAtlas(); // builds into the shared atlas (main context is current)
 
+	logger.Debug("MainWindow init: dialogs");
 	InitializeDialogs();
+	logger.Debug("MainWindow init: menu bar");
 	BuildMenuBar();
+	logger.Debug("MainWindow init: app resources");
 	InitializeAppResources();
 
 #ifdef COMET_DEBUG
-	std::cout << "GL version: " << glGetString(GL_VERSION) << std::endl;
+	// REFACTOR: replaces a raw stdout print; Debug verbosity is now controlled by Logger::Threshold().
+	logger.Debug("GL version: {}", reinterpret_cast<const char*>(glGetString(GL_VERSION)));
 #endif
 
 	PostInit();
@@ -181,13 +200,15 @@ void MainWindow::BuildMenuBar()
 void MainWindow::InitializeAppResources()
 {
 #ifdef COMET_DEBUG
-	std::cout << "Loading app resources" << std::endl;
+	// REFACTOR: Debug-level logging replaces the raw stdout behind COMET_DEBUG; verbosity is now
+	// controlled at runtime by Logger::Threshold() instead of a compile flag.
+	logger.Debug("Loading app resources");
 #endif
 	LoadWindowIcon();
 	InitPrimitiveShaders();
 	midiApp->LoadResources();
 #ifdef COMET_DEBUG
-	std::cout << "App resources loaded" << std::endl;
+	logger.Debug("App resources loaded");
 #endif
 }
 
@@ -203,6 +224,12 @@ void MainWindow::LoadWindowIcon()
 	{
 		windowSystem.SetDefaultIcon(w, h, pixels); // applies to the main window and every dialog window
 		stbi_image_free(pixels);
+	}
+	else
+	{
+		// REFACTOR: a corrupt/empty embedded PNG used to be ignored silently. Non-fatal: Warn only.
+		logger.Warn("Failed to decode the embedded window icon ({} bytes) - continuing without an icon",
+			icon32_png_size);
 	}
 }
 

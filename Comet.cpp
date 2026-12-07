@@ -5,6 +5,13 @@
 #include <filesystem>
 #include "Utils.h"
 
+#include "Debug/Logger.h"
+
+namespace
+{
+	static inline Logger::LogCaller logger = Logger::GetCaller("Comet");
+}
+
 #ifdef _WIN32
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -34,16 +41,20 @@ static std::string GetLaunchFile()
 	p = std::filesystem::absolute(p, ec);
 	if (ec || !std::filesystem::is_regular_file(p, ec))
 	{
-		std::cerr << "Launch file not usable: " << p.string() << std::endl;
+		// REFACTOR: was an stderr print; now also carries the filesystem error message.
+		logger.Error("Launch file is not usable ({}): {}", p.string(), ec.message());
 		return "";
 	}
 
 	auto u8 = p.u8string();
-	return std::string(u8.begin(), u8.end());
+	const std::string launchPath(u8.begin(), u8.end());
+	logger.Info("Launching with file: {}", launchPath);
+	return launchPath;
 }
 
 int main()
 {
+	logger.Info("\n************** STARTING UP **************\n");
 	const std::string launchFile = GetLaunchFile();
 
 	// find where Comet is and set the current dir to that so it can find the assets even if it was launched from somewhere else
@@ -52,24 +63,24 @@ int main()
 	{
 		std::error_code ec;
 		std::filesystem::current_path(exeDir, ec);
-		if (ec) std::cerr << "Failed to set working directory: " << ec.message() << std::endl;
+		// REFACTOR: routed through the logger; the app still runs with the inherited cwd on failure.
+		if (ec)
+			logger.Error("Failed to set the working directory to {}: {}", exeDir.string(), ec.message());
+		else
+			logger.Debug("Working directory set to {}", exeDir.string());
 	}
 
 	CURLcode curlResult = curl_global_init(CURL_GLOBAL_DEFAULT);
 	if (curlResult != CURLE_OK)
 	{
-		std::cerr << "Failed to initialize libcurl: "
-			<< curl_easy_strerror(curlResult) << std::endl;
-
+		// REFACTOR: was an stderr print; libcurl drives the updater, so this failure is fatal.
+		logger.Error("Failed to initialize libcurl ({}): {}", static_cast<int>(curlResult), curl_easy_strerror(curlResult));
 		return 1;
 	}
 
 	curl_version_info_data* info = curl_version_info(CURLVERSION_NOW);
-
-	std::cout << "libcurl: " << info->version << '\n';
-	std::cout << "SSL: "
-		<< (info->ssl_version ? info->ssl_version : "none")
-		<< '\n';
+	// REFACTOR: replaces the two raw std::cout lines below with one leveled line.
+	logger.Info("libcurl {} initialized (SSL: {})", info->version, info->ssl_version ? info->ssl_version : "none");
 
 	std::string cometVersion = COMET_VERSION;
 	std::string versionSuffix = "";
@@ -83,13 +94,15 @@ int main()
 	MainWindow mainWindow((std::string("Comet v")+cometVersion+versionSuffix).c_str());
 	if (!mainWindow.IsGLReady())
 	{
+		logger.Error("Graphics subsystem is not ready - aborting startup");
 		curl_global_cleanup();
 		return 1;
 	}
 	mainWindow.SetLaunchOptions(WindowLaunchOptions{ .midi = launchFile });
+	logger.Info("Startup complete - entering the main loop");
 	mainWindow.Run();
+	logger.Info("\n************** SHUTTING DOWN **************\n");
 
 	curl_global_cleanup();
-
 	return 0;
 }

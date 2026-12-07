@@ -5,10 +5,14 @@
 #include <filesystem>
 #include "Utils.h"
 
+#include "Debug/Logger.h"
+
 namespace
 {
 	using json = nlohmann::json;
 	namespace fs = std::filesystem;
+
+    static inline Logger::LogCaller logger = Logger::GetCaller("Localization");
 }
 
 void Localization::PreloadLanguages()
@@ -27,14 +31,19 @@ void Localization::PreloadLanguages()
             json data;
             file >> data;
 
+            if (!data.is_object())
+            {
+                logger.Error("Invalid language file structure: {}", path.filename().string());
+                continue;
+            }
+
             for (auto& [key, value] : data.items())
             {
                 if (!value.is_string() || key != "ID") continue;
 
                 std::string langName = value.get<std::string>();
 
-                std::cout << "[Localization] Loaded language \""
-                    << langName.c_str() << "\"\n";
+                logger.Info("Loaded language \"{}\"", langName.c_str());
 
                 loadedLanguages.emplace_back(
                     LanguageKey{
@@ -46,7 +55,7 @@ void Localization::PreloadLanguages()
         }
 		catch (const json::exception& e)
         {
-            std::cout << "[Localization] Failed to load language \"" << path.filename() << "\": " << e.what() << std::endl;
+            logger.Error("Failed to load language \"{}\": \n\t{}", path.filename().string(), e.what());
         }
 
 		file.close();
@@ -57,7 +66,7 @@ bool Localization::LoadLanguage(const std::string& language)
 {
     if (!LanguageExists(language))
     {
-        std::cout << "[Localization] Language " << language << "does not exist" << std::endl;
+        logger.Warn("Language \"{}\" does not exist", language.c_str());
         return false;
     }
 
@@ -72,7 +81,7 @@ bool Localization::LoadLanguage(const std::string& language)
 
     if (!file.is_open())
     {
-        std::cout << "[Localization] Failed to open language file" << std::endl;
+        logger.Error("Failed to open language file.");
         return false;
     }
 
@@ -80,6 +89,12 @@ bool Localization::LoadLanguage(const std::string& language)
     {
         json data;
         file >> data;
+
+        if (!data.is_object())
+        {
+            logger.Error("Invalid language file structure: {}", it->id);
+            return false;
+        }
 
         std::unordered_map<std::string, std::string> loaded;
 
@@ -99,7 +114,7 @@ bool Localization::LoadLanguage(const std::string& language)
     }
     catch (const json::exception& e)
     {
-        std::cout << "[Localization] Failed to load language file: " << e.what() << std::endl;
+        logger.Error("Failed to load language file: \n\t{}", e.what());
         return false;
     }
 }

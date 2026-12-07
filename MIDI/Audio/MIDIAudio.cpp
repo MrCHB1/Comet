@@ -10,12 +10,22 @@
 #endif
 #include <iostream>
 
+#include "Debug/Logger.h"
+
+namespace
+{
+	// REFACTOR: one caller per translation unit; Debug/Logger.h stays out of pch.h by design.
+	static inline Logger::LogCaller logger = Logger::GetCaller("MIDIAudio");
+}
+
 MIDIAudio::MIDIAudio()
 {
+	logger.Debug("Constructing the MIDI audio subsystem (MIDIOut, AudioThread, PrerenderedEngine, MaestroEngine)");
 	midiOut = std::make_shared<MIDIOut>();
 	audioEngines[AUDIO_ENGINE_INDEX(Realtime)] = std::make_unique<AudioThread>(midiOut);
 	audioEngines[AUDIO_ENGINE_INDEX(Prerendered)] = std::make_unique<PrerenderedEngine>();
 	audioEngines[AUDIO_ENGINE_INDEX(Maestro)] = std::make_unique<MaestroEngine>();
+	logger.Info("MIDI audio subsystem constructed");
 }
 
 void MIDIAudio::SwitchEngine(AudioEngineType engine)
@@ -29,11 +39,19 @@ void MIDIAudio::SwitchEngine(AudioEngineType engine)
 
 	bool lastPlaying = oldEngine->IsPlaying();
 
+	logger.Info("Switching audio engine from {} to {}", oldEngine->GetName(), static_cast<int>(engine));
+	logger.Debug("Destroying the previous audio engine");
 	oldEngine->Destroy();
 	currentEngine = engine;
 
 	AudioEngine* newEngine = GetCurrentEngine();
+	logger.Debug("Initializing the new audio engine");
 	newEngine->Initialize();
+
+	// REFACTOR: Initialize() reports failure only through its own state, so the engine used to be
+	// installed as current while silently dead. Surface that here without changing the control flow.
+	if (!newEngine->IsSupported())
+		logger.Warn("The selected audio engine reports itself as unsupported after Initialize()");
 
 	if (lastPlaying)
 	{

@@ -14,6 +14,8 @@
 #include <cmath>
 #include <iostream>
 
+#include "Debug/Logger.h"
+
 namespace
 {
 	// restores whichever GL + ImGui context was current
@@ -32,6 +34,15 @@ namespace
 	};
 
 	constexpr const int FIT_SIZE_FRAMES = 3;
+	
+	static inline Logger::LogCaller logger = Logger::GetCaller("WindowSystem");
+
+	// REFACTOR: GLFW reports the reason a call failed only via this callback. Registering it turns
+	// "Failed to create GLFW window" into a message with an actual error code and description.
+	void GlfwErrorCallback(int error, const char* description)
+	{
+		logger.Error("GLFW error {}: {}", error, description != nullptr ? description : "<no description>");
+	}
 }
 
 // ============================================================================
@@ -58,6 +69,10 @@ Window::Window(WindowSystem* system, GLFWwindow* handle, WindowState st, Window*
 
 	IMGUI_CHECKVERSION();
 	ctx = ImGui::CreateContext(isMain ? nullptr : system->mainAtlas);
+	// REFACTOR: a null context used to be installed silently, so every later ImGui call would
+	// dereference it; the failure is now reported (behaviour otherwise unchanged).
+	if (ctx == nullptr)
+		logger.Error("ImGui::CreateContext() returned a null context");
 	ImGui::SetCurrentContext(ctx);
 	if (isMain) system->mainAtlas = ImGui::GetIO().Fonts;
 
@@ -65,8 +80,14 @@ Window::Window(WindowSystem* system, GLFWwindow* handle, WindowState st, Window*
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 	if (!isMain) io.IniFilename = nullptr; // one ini file, owned by the main window
 
-	ImGui_ImplGlfw_InitForOpenGL(handle, true);
-	ImGui_ImplOpenGL3_Init(system->glslVersion.c_str());
+	// REFACTOR: both backend init results used to be discarded, leaving the app "GL ready" with a
+	// half-initialized UI; they are now observed (the calls still run unconditionally).
+	const bool glfwBackendReady = ImGui_ImplGlfw_InitForOpenGL(handle, true);
+	const bool glBackendReady = ImGui_ImplOpenGL3_Init(system->glslVersion.c_str());
+	if (!glfwBackendReady)
+		logger.Error("ImGui GLFW backend failed to initialize");
+	if (!glBackendReady)
+		logger.Error("ImGui OpenGL3 backend failed to initialize (GLSL \"{}\")", system->glslVersion);
 }
 
 Window::~Window()
@@ -288,8 +309,16 @@ void Window::NotifyClosed()
 
 WindowSystem::WindowSystem()
 {
+	// REFACTOR: registered before glfwInit() so initialization failures (not just window creation)
+	// are reported through the error callback instead of a bare bool.
+	glfwSetErrorCallback(&GlfwErrorCallback);
+
 	initialized = glfwInit() == GLFW_TRUE;
-	if (!initialized) std::cerr << "Failed to initialize GLFW" << std::endl;
+	// The old "// TODO: reason why glfw hasn't initialized" is resolved by GlfwErrorCallback above.
+	if (initialized)
+		logger.Info("GLFW initialized");
+	else
+		logger.Error("Failed to initialize GLFW");
 }
 
 WindowSystem::~WindowSystem()
@@ -297,6 +326,7 @@ WindowSystem::~WindowSystem()
 	// children first, main last
 	while (!windows.empty()) windows.pop_back();
 	if (initialized) glfwTerminate();
+	logger.Info("Destroyed window system");
 }
 
 Window* WindowSystem::OpenWindow(WindowState state, Window* parent)
@@ -320,6 +350,8 @@ Window* WindowSystem::OpenWindow(WindowState state, Window* parent)
 
 	if (first)
 	{
+		logger.Info("Initializing OpenGL...");
+
 		// try the highest to lowest; first one the driver accepts wins
 		struct Attempt { int major, minor; };
 		static constexpr Attempt attempts[] = { { 4, 3 }, { 4, 2 }, { 4, 1 }, { 4, 0 }, { 3, 3 } };
@@ -327,24 +359,32 @@ Window* WindowSystem::OpenWindow(WindowState state, Window* parent)
 		{
 			glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, a.major);
 			glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, a.minor);
+			// Debug, not Error: a rejected version is expected while probing downward.
+			logger.Debug("Trying OpenGL context {}.{}", a.major, a.minor);
 			handle = glfwCreateWindow(state.width, state.height, state.title.c_str(), nullptr, nullptr);
 			if (handle) { glMajor = a.major; glMinor = a.minor; break; }
+			logger.Debug("OpenGL context {}.{} rejected by the driver", a.major, a.minor);
 		}
+		
 		if (!handle)
 		{
-			std::cerr << "Failed to create GLFW window (no supported OpenGL context, need 3.3+)" << std::endl;
+			logger.Error("Failed to create GLFW window (system does not support OpenGL 3.3+). :(");
 			return nullptr;
 		}
 
 		glfwMakeContextCurrent(handle);
 		if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
 		{
-			std::cerr << "Failed to load OpenGL functions" << std::endl;
+			// The old "// TODO: glad error" is resolved: glad exposes no error string, so the failing
+			// step and the context it was loading for are named instead.
+			logger.Error("Failed to load OpenGL functions (gladLoadGLLoader returned null for the {}.{} context)", glMajor, glMinor);
 			glfwDestroyWindow(handle);
 			glfwMakeContextCurrent(nullptr);
 			return nullptr;
 		}
 		glslVersion = "#version " + std::to_string(glMajor * 100 + glMinor * 10); // 4.3 -> "#version 430"
+
+		logger.Info("OpenGL Initialization successful. Using version {}.{}", glMajor, glMinor);
 	}
 	else
 	{
@@ -353,7 +393,9 @@ Window* WindowSystem::OpenWindow(WindowState state, Window* parent)
 		handle = glfwCreateWindow(state.width, state.height, state.title.c_str(), nullptr, share);
 		if (!handle)
 		{
-			std::cerr << "Failed to create GLFW sub-window" << std::endl;
+			// The old "// TODO: get last GLFW error for child window" is resolved by GlfwErrorCallback,
+			// which has already reported the underlying reason before this line runs.
+			logger.Error("Failed to create GLFW child window.");
 			return nullptr;
 		}
 	}

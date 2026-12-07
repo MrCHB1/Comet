@@ -22,6 +22,8 @@
 
 #include "MIDI/Audio/MaestroEngine.h"
 
+#include "Debug/Logger.h"
+
 #if defined(_WIN32)
 #include <mmsystem.h>
 #include <avrt.h>
@@ -32,6 +34,9 @@
 namespace
 {
     using Clock = std::chrono::steady_clock;
+
+    // REFACTOR: one caller per translation unit; Debug/Logger.h stays out of pch.h by design.
+    static inline Logger::LogCaller logger = Logger::GetCaller("MaestroEngine");
 
     constexpr int64_t NS_LIMIT = std::numeric_limits<int64_t>::max() / 4;
     constexpr int64_t NS_NONE = std::numeric_limits<int64_t>::max();   // "no more events"
@@ -70,8 +75,11 @@ namespace
 
     void MAESTRO_CALL OnMaestroLog(void*, uint32_t level, const char* message)
     {
-        static const char* const names[] = { "error", "warn" };
-        std::cout << std::format("[maestro {}] {}", level < 2 ? names[level] : "?", message) << std::endl;
+        const char* text = message != nullptr ? message : "<no message>";
+        if (level == 0)
+            logger.Error("{}", text);
+        else
+            logger.Warn("{}", text);
     }
 }
 
@@ -82,14 +90,17 @@ void MaestroEngine::Initialize()
     Library lib = open_library();
     if (!lib)
     {
-        std::cout << "Maestro (" LIBRARY_NAME ") is not installed." << std::endl;
+        logger.Info("Maestro (" LIBRARY_NAME ") is not installed - falling back to the default engine");
         return;
     }
 
     MaestroGetInterfaceFn get_interface;
     *(void**)&get_interface = find_symbol(lib, "maestro_get_interface");
     if (!get_interface)
+    {
+        logger.Error("Maestro library is loaded but missing the required symbol \"maestro_get_interface\"");
         return;
+    }
 
     core = (MaestroCoreV1*)get_interface(MAESTRO_CORE_V1);
     rt = (MaestroRealtimeV1*)get_interface(MAESTRO_REALTIME_V1);
@@ -98,7 +109,8 @@ void MaestroEngine::Initialize()
     {
         core = nullptr;
         rt = nullptr;
-        std::cout << "Maestro is unavailable." << std::endl;
+        logger.Error("Maestro is unavailable: get_interface() returned a null core ({}) or realtime ({}) interface",
+            core != nullptr, rt != nullptr);
         return;
     }
 
@@ -111,10 +123,12 @@ void MaestroEngine::Initialize()
     if (r != MAESTRO_OK)
     {
         inst = nullptr;
+        // REFACTOR: include the numeric result and Maestro's own last_error text.
+        const char* reason = core->last_error();
         if (r == MAESTRO_ERR_DISABLED)
-            std::cout << "Maestro is turned off for this application: " << core->last_error() << std::endl;
+            logger.Error("Maestro is disabled for this application (code {}): {}", static_cast<int>(r), reason != nullptr ? reason : "<no detail>");
         else
-            std::cout << "Open: " << core->last_error() << std::endl;
+            logger.Error("Maestro rt->open failed (code {}): {}", static_cast<int>(r), reason != nullptr ? reason : "<no detail>");
         return;
     }
 
@@ -122,7 +136,10 @@ void MaestroEngine::Initialize()
     info.struct_size = sizeof(info);
     if (rt->get_info(inst, &info) != MAESTRO_OK || info.max_schedule_us == 0)
     {
-        std::cout << "Get info error: " << core->last_error() << std::endl;
+        // REFACTOR: distinguish a failed call from a zero schedule window, both were silent before.
+        const char* reason = core->last_error();
+        logger.Error("Maestro rt->get_info failed (max_schedule_us={}): {}",
+            info.max_schedule_us, reason != nullptr ? reason : "<no detail>");
         rt->close(inst);
         inst = nullptr;
         return;
@@ -130,7 +147,7 @@ void MaestroEngine::Initialize()
 
     maxScheduleTimeUs = info.max_schedule_us;
     hasMaestro = true;
-    std::cout << "Maestro ready! max_schedule_us=" << maxScheduleTimeUs << std::endl;
+    logger.Info("Maestro ready (max_schedule_us={})", maxScheduleTimeUs);
 }
 
 void MaestroEngine::Destroy()
@@ -191,6 +208,8 @@ void MaestroEngine::Start(MIDISequence* seq, std::shared_ptr<MIDITimer> timer)
     stopFlag.store(false);
     threadWorking.store(true);
 
+    logger.Info("Starting the Maestro generator and player threads");
+
     generatorThread = std::thread(
         [this, seq]() mutable
         {
@@ -204,6 +223,10 @@ void MaestroEngine::Start(MIDISequence* seq, std::shared_ptr<MIDITimer> timer)
             timeBeginPeriod(1);
             DWORD taskIndex = 0;
             HANDLE mmcss = AvSetMmThreadCharacteristicsW(L"Pro Audio", &taskIndex);
+            // REFACTOR: this handle used to be ignored. Without MMCSS the player thread competes with
+            // normal work and playback can stutter under load.
+            if (mmcss == nullptr)
+                logger.Warn("Could not register the Maestro player thread with MMCSS (Pro Audio) - latency may increase");
 #endif
             PlayerLoop(std::move(timer));
 #if defined(_WIN32)

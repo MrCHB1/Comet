@@ -2,6 +2,14 @@
 #include <iostream>
 #include "Utils.h"
 
+#include "Debug/Logger.h"
+
+namespace
+{
+	// REFACTOR: one caller per translation unit; Debug/Logger.h stays out of pch.h by design.
+	static inline Logger::LogCaller logger = Logger::GetCaller("MIDIOut");
+}
+
 #ifdef _WIN32
 
 void MIDIOut::Initialize()
@@ -9,11 +17,13 @@ void MIDIOut::Initialize()
 	if (attempted) return;
 	attempted = true;
 
-	std::cout << "Loading MIDI out" << std::endl;
+	logger.Info("Loading MIDI out backend (OmniMIDI/KDMAPI)");
 
 	omni = LoadLibraryA("OmniMIDI.dll");
 	if (!omni)
 	{
+		// REFACTOR: the OS error code used to be discarded, leaving only a modal dialog.
+		logger.Error("Failed to load OmniMIDI.dll (GetLastError()={})", static_cast<unsigned long>(GetLastError()));
 		Utils::Dialogs::ShowDialog(
 			"KDMAPI warning",
 			"OmniMIDI is not installed or the driver has not been registered. "
@@ -29,6 +39,9 @@ void MIDIOut::Initialize()
 
 	if (!InitStream || !Send || !End)
 	{
+		// REFACTOR: name the missing symbol instead of only showing a dialog.
+		logger.Error("OmniMIDI.dll is missing KDMAPI symbols (InitStream={}, SendDirectData={}, TerminateStream={})",
+			InitStream != nullptr, Send != nullptr, End != nullptr);
 		Utils::Dialogs::ShowDialog(
 			"KDMAPI warning",
 			"OmniMIDI was found, but one or more required KDMAPI functions could not be loaded.",
@@ -43,8 +56,13 @@ void MIDIOut::Initialize()
 		return;
 	}
 
+	// REFACTOR: the stream init result used to be discarded entirely, so a dead KDMAPI stream looked
+	// exactly like a working one. KDMAPI_Init returns void, so reaching this point is the only signal;
+	// it is logged unconditionally to make that explicit.
+	logger.Debug("Calling InitializeKDMAPIStream()");
 	InitStream();
 	initialized = true;
+	logger.Info("MIDI out initialized (KDMAPI)");
 }
 
 MIDIOut::~MIDIOut()
@@ -111,11 +129,12 @@ void MIDIOut::Initialize()
 	if (attempted) return;
 	attempted = true;
 
-	std::cout << "Loading MIDI out" << std::endl;
+	logger.Info("Loading MIDI out backend (libOmniMIDI.so)");
 	handle = LoadOmniMIDI();
 	if (!handle)
 	{
-		std::cerr << "Failed to load libOmniMIDI.so: " << dlerror() << std::endl;
+		const char* dlError = dlerror();
+		logger.Error("Failed to load libOmniMIDI.so: {}", dlError != nullptr ? dlError : "<no dlerror message>");
 		return;
 	}
 
@@ -125,7 +144,8 @@ void MIDIOut::Initialize()
 
 	if (!init || !sendDirectData || !terminateStream)
 	{
-		std::cerr << "libOmniMIDI.so is missing KDMAPI symbols" << std::endl;
+		logger.Error("libOmniMIDI.so is missing KDMAPI symbols (InitStream={}, SendDirectData={}, TerminateStream={})",
+			init != nullptr, sendDirectData != nullptr, terminateStream != nullptr);
 		dlclose(handle);
 		handle = nullptr;
 		sendDirectData = nullptr;
@@ -133,7 +153,10 @@ void MIDIOut::Initialize()
 		return;
 	}
 
+	// REFACTOR: KDMAPI_Init is typedef'd as returning void, so there is no result to check here; the
+	// call is logged so a silent backend failure can at least be correlated with playback problems.
 	init();
+	logger.Info("MIDI out initialized (libOmniMIDI)");
 }
 
 MIDIOut::~MIDIOut()

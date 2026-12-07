@@ -2,14 +2,21 @@
 #include <filesystem>
 #include <algorithm>
 #include <execution>
+#include <chrono>
 #include "Sequence/SequenceFuncs.h"
 #include "TempoMap.h"
 #include "IO/BufferedByteReader.h"
 #include "Utils.h"
 #include "Concurrency/Utils.h"
 
+#include "Debug/Logger.h"
+
 namespace
 {
+	// REFACTOR: phase-level progress only. Per-track printing stays untouched (it slows loading down),
+	// so this caller is used for load start, phase transitions and completion, nothing inside the loops.
+	static inline Logger::LogCaller logger = Logger::GetCaller("MIDILoader");
+
 	template <typename F>
 	void WithBars(Progress* progress, std::vector<std::function<double()>> funcs, F&& func)
 	{
@@ -70,6 +77,10 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 
 	tracksProcessed = 0;
 
+	// REFACTOR: single start line per load (no per-track output), used to time the whole operation.
+	const auto loadStart = std::chrono::steady_clock::now();
+	logger.Info("Loading MIDI: {}", file.empty() ? std::string("<stream>") : file);
+
 	const uint8_t* data = nullptr;
 	size_t dataSize = 0;
 
@@ -127,6 +138,8 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 	}
 
 	SetName("Loading MIDI File...");
+	// REFACTOR: phase milestone (Debug, not Info) so it only shows in verbose/debug builds.
+	logger.Debug("MIDI phase: parsing header ({} bytes)", dataSize);
 
 #pragma region Header Parse
 	if (dataSize < 14 || ToInt(const_cast<uint8_t*>(data)) != 0x4D546864)
@@ -140,6 +153,7 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 	seq->trackCount = tracks;
 	seq->resolution = ToShort(hdrP);
 	(void)format;
+	logger.Debug("MIDI phase: header parsed ({} tracks, resolution {})", tracks, seq->resolution);
 #pragma endregion
 
 #pragma region Sequential Track Ingestion
@@ -190,6 +204,8 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 	const size_t trackCount = rawChunks.size();
 	std::vector<ParsedTrack> parsedTrackResults(trackCount);
 	std::atomic<size_t> processedTracks{ 0 };
+
+	logger.Debug("MIDI phase: parsing {} track(s)", trackCount);
 
 	if (trackCount > 0)
 	{
@@ -463,6 +479,11 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 	if (!running) return nullptr;
 
 	SetName("Done!");
+	// REFACTOR: single completion line carrying the timing, instead of scattering per-phase prints.
+	logger.Info("Finished loading {} in {:.1f} ms ({} notes, {} tracks)",
+		file.empty() ? std::string("<stream>") : file,
+		std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - loadStart).count(),
+		seq->notes, seq->trackCount);
 	std::cout << "MIDI has successfully loaded." << std::endl;
 	std::cout << "  " << seq->tempos.size() << " Tempo events" << std::endl;
 	std::cout << "  " << seq->timeSignatures.size() << " Time signature events" << std::endl;

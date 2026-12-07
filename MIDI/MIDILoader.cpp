@@ -8,8 +8,18 @@
 #include "Sequence/SequenceFuncs.h"
 #include "TempoMap.h"
 #include <numeric>
+#include <chrono>
 
 #include "imgui.h"
+
+#include "Debug/Logger.h"
+
+namespace
+{
+	// REFACTOR: phase-level progress only, matching MultithreadedMIDILoader. Per-track printing is
+	// deliberately left untouched because it slows loading down.
+	static inline Logger::LogCaller logger = Logger::GetCaller("MIDILoader");
+}
 
 MIDILoader::MIDILoader(const char* file) : AbstractMIDILoader(file)
 {
@@ -29,6 +39,10 @@ std::unique_ptr<MIDISequence> MIDILoader::Load(bool timeBasedLoading)
 {
 	running = true;
 	std::unique_ptr<MIDISequence> seq;
+
+	// REFACTOR: one start line per load; timing is reported once at the end.
+	const auto loadStart = std::chrono::steady_clock::now();
+	logger.Info("Loading MIDI: {}", file.empty() ? std::string("<stream>") : file);
 
 	if (!file.empty())
 	{
@@ -75,6 +89,7 @@ std::unique_ptr<MIDISequence> MIDILoader::Load(bool timeBasedLoading)
 	hdrP += 2;
 	seq->resolution = ToShort(hdrP);
 	hdrP += 2;
+	logger.Debug("MIDI phase: header parsed ({} tracks, resolution {})", tracks, seq->resolution);
 
 	#pragma endregion
 
@@ -148,6 +163,8 @@ std::unique_ptr<MIDISequence> MIDILoader::Load(bool timeBasedLoading)
 	#pragma region Event Post-process
 
 	seq->noteTrackCount = noteTrackIdx;
+	// REFACTOR: phase milestone; the existing per-track prints below stay as they were.
+	logger.Debug("MIDI phase: all {} track(s) parsed ({} note track(s))", tracks, noteTrackIdx);
 	std::cout << "\nLoaded all tracks, sorting tempo events." << std::endl;
 	SetName("Starting event preprocessing");
 	auto& tempos = seq->tempos;
@@ -181,6 +198,7 @@ std::unique_ptr<MIDISequence> MIDILoader::Load(bool timeBasedLoading)
 
 	#pragma region Merge events
 	SetName("Merging events...");
+	logger.Debug("MIDI phase: merging events");
 	std::cout << "  Parsing finished! Merging events..." << std::endl;
 
 	NoteSequence mergedNotes = SequenceFuncs::FlattenSequence(std::move(notesToMerge));
@@ -260,6 +278,11 @@ std::unique_ptr<MIDISequence> MIDILoader::Load(bool timeBasedLoading)
 
 	#pragma endregion
 
+	// REFACTOR: single completion line carrying the timing, mirroring MultithreadedMIDILoader.
+	logger.Info("Finished loading {} in {:.1f} ms ({} notes, {} tracks)",
+		file.empty() ? std::string("<stream>") : file,
+		std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - loadStart).count(),
+		seq->notes, seq->trackCount);
 	std::cout << "MIDI has successfully loaded." << std::endl;
 	std::cout << "  " << seq->tempos.size() << " Tempo events" << std::endl;
 	std::cout << "  " << seq->timeSignatures.size() << " Time signature events" << std::endl;

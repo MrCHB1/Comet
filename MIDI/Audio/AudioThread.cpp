@@ -7,6 +7,15 @@
 #include <chrono>
 #include "MIDI/TempoMap.h"
 #include "MIDI/MIDIDefs.h"
+#include <system_error>
+
+#include "Debug/Logger.h"
+
+namespace
+{
+	// REFACTOR: one caller per translation unit; Debug/Logger.h stays out of pch.h by design.
+	static inline Logger::LogCaller logger = Logger::GetCaller("AudioThread");
+}
 
 struct PrecalculatedEvent
 {
@@ -16,14 +25,31 @@ struct PrecalculatedEvent
 
 void AudioThread::Start(MIDISequence* seq, std::shared_ptr<MIDITimer> timer)
 {
-    if (!seq || !timer) return;
+    if (!seq || !timer)
+    {
+        logger.Warn("AudioThread::Start ignored: sequence or timer is null");
+        return;
+    }
 
     Stop();
+    // REFACTOR: MIDIOut used to swallow its own init result; the outcome is logged here as well so a
+    // missing MIDI backend is visible even when playback still "starts".
     midiOut->Initialize();
+    logger.Info("Starting audio thread");
     stopFlag = false;
 
+    try
+    {
     std::thread audioThread([this, seq, timer]() {
         auto* tempoMap = seq->GetTempoMap();
+        // REFACTOR: the tempo map used to be dereferenced without a check, which is a hard crash on
+        // the audio thread. Bail out with a diagnostic instead of touching a null map.
+        if (tempoMap == nullptr)
+        {
+            logger.Error("Audio thread cannot run: the sequence has no tempo map");
+            threadWorking = false;
+            return;
+        }
         const auto resolution = seq->resolution;
 
         std::vector<PrecalculatedEvent> events;
@@ -146,7 +172,17 @@ void AudioThread::Start(MIDISequence* seq, std::shared_ptr<MIDITimer> timer)
     });
 
     this->audioThread = std::move(audioThread);
+    }
+    catch (const std::system_error& error)
+    {
+        // REFACTOR: thread construction failures used to be unobservable.
+        logger.Error("Failed to spawn the audio thread: {}", error.what());
+        threadWorking = false;
+        throw;
+    }
+
     threadWorking = true;
+    logger.Info("Audio thread started");
 }
 
 void AudioThread::ResetEvents()
