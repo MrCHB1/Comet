@@ -707,6 +707,7 @@ void MaestroEngine::PlayerLoop(std::shared_ptr<MIDITimer> timer)
                 behind = limit < endNs;
             }
 
+            size_t sinceFlush = 0;
             while (t != h)
             {
                 const SchedEvent& ev = ring[t & RING_MASK];
@@ -723,6 +724,15 @@ void MaestroEngine::PlayerLoop(std::shared_ptr<MIDITimer> timer)
                 rt->send_short(inst, 0, ev.message, toTicks(ev.ns));
 
                 ++t;
+
+                // wake up the generator threads after every 1024 events and publish the tail; without this,
+                // the threads would block on heavy sections
+                if (++sinceFlush >= 1024)
+                {
+                    tail.store(t, std::memory_order_release);
+                    spaceCV.notify_one();
+                    sinceFlush = 0;
+                }
             }
 
             tail.store(t, std::memory_order_release);
