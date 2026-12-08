@@ -104,7 +104,7 @@ void NoteCounterRenderer::RenderUMP(float counterScale)
 		ImGui::SetWindowFontScale(counterScale);
 
 		// unfortunate that i have to completely change how i calculate counter width, else it fucks with the overall counter width
-		// hence why it was wider than usual when the scake is 1.0 :/
+		// hence why it was wider than usual when the scale is 1.0 :/
 
 		struct CounterRow { std::string label; char value[64]; };
 		CounterRow rows[6];
