@@ -182,7 +182,7 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 			const size_t start = offset + 8;
 			if (start + trackLength > dataSize)
 			{
-				std::cout << "  Track " << (i + 1) << " is shorter than its header says; reading to the end." << std::endl;
+				logger.Warn("  Track {} is shorter than its header says; reading to the end.", i + 1);
 				trackLength = dataSize - start;
 			}
 
@@ -257,6 +257,7 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 			{
 				if (worker.joinable()) worker.join();
 			}
+			ClearBars();
 			throw;
 		}
 
@@ -356,7 +357,7 @@ std::unique_ptr<MIDISequence> MultithreadedMIDILoader::Load(bool timeBasedLoadin
 		timeSignatures.insert(timeSignatures.begin(), TimeSignatureEvent(0, 4, 4));
 	}
 
-	std::cout << "  Parsing finished! Merging events..." << std::endl;
+	logger.Info("  Parsing finished! Merging events...");
 
 	std::vector<MIDIMessageEvent> mergedEvents;
 
