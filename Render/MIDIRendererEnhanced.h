@@ -473,7 +473,8 @@ private:
     std::unique_ptr<Buffer> particleEBO;
     std::unique_ptr<Buffer> particleIBO;
 
-    std::array<float, MIDI_KEYS> particleEmissionTimers;
+    // per-key arrays below are indexed by slot/id up to kbIDs.size() (== RENDER_MIDI_KEYS), so they must be that big
+    std::array<float, RENDER_MIDI_KEYS> particleEmissionTimers{};
     ThreadPool particleThreadPool;
 #pragma endregion
 
@@ -484,8 +485,8 @@ private:
     std::unique_ptr<Buffer> flaresIBO;
     std::unique_ptr<Buffer> flaresEBO;
 
-    std::array<RenderFlare, MIDI_KEYS> renderFlares;
-    std::array<float, MIDI_KEYS> flareFade{}; // current per-key fade multiplier, ramped toward 0 or 1 each frame
+    std::array<RenderFlare, RENDER_MIDI_KEYS> renderFlares;
+    std::array<float, RENDER_MIDI_KEYS> flareFade{}; // current per-key fade multiplier, ramped toward 0 or 1 each frame
 #pragma endregion
 
 #pragma region post processing effect shaders n stuff

@@ -2,17 +2,29 @@
 
 cmake_policy(SET CMP0091 NEW)
 
-if(NOT CMAKE_TOOLCHAIN_FILE)
+if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     if(DEFINED ENV{VCPKG_ROOT})
-        set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake")
+        set(CMAKE_TOOLCHAIN_FILE
+            "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+            CACHE STRING ""
+        )
     elseif(EXISTS "${CMAKE_CURRENT_LIST_DIR}/external/vcpkg/scripts/buildsystems/vcpkg.cmake")
-        set(CMAKE_TOOLCHAIN_FILE "${CMAKE_CURRENT_LIST_DIR}/external/vcpkg/scripts/buildsystems/vcpkg.cmake")
+        set(CMAKE_TOOLCHAIN_FILE
+            "${CMAKE_CURRENT_LIST_DIR}/external/vcpkg/scripts/buildsystems/vcpkg.cmake"
+            CACHE STRING ""
+        )
     else()
-        message(FATAL_ERROR "vcpkg not found. Run: git submodule update --init external/vcpkg")
+        message(FATAL_ERROR "vcpkg not found.")
     endif()
 endif()
 
+set(VCPKG_MANIFEST_MODE ON CACHE BOOL "" FORCE)
+cmake_policy(SET CMP0091 NEW)
 project(Comet LANGUAGES C CXX)
+
+message(STATUS "VCPKG_ROOT: $ENV{VCPKG_ROOT}")
+message(STATUS "VCPKG_MANIFEST_DIR: ${VCPKG_MANIFEST_DIR}")
+message(STATUS "CMAKE_TOOLCHAIN_FILE: ${CMAKE_TOOLCHAIN_FILE}")
 
 if(APPLE)
     enable_language(OBJCXX)
@@ -375,16 +387,6 @@ if(NOT WIN32)
     target_link_libraries(Comet PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
-# REFACTOR (compile-memory): whole-program optimization was removed from the
-# Release configuration. INTERPROCEDURAL_OPTIMIZATION_RELEASE injected /GL into
-# every translation unit (the compiler keeps the cross-TU call graph in memory)
-# and /LTCG into the link step (whole-program analysis), which together were the
-# dominant cause of the machine running out of memory. Codegen now comes from
-# the plain /O2 /Ob2 in CMAKE_CXX_FLAGS_RELEASE; /Ob3 was dropped because
-# aggressive inlining multiplies the optimizer's in-memory IR for negligible
-# runtime gain. The duplicate per-target /Zi and the unconditional /DEBUG link
-# flag were replaced by /DEBUG:FASTLINK, which still produces a usable PDB but
-# avoids the full debug-info merge that spiked linker memory.
 if(MSVC)
     target_compile_options(Comet PRIVATE
         $<$<CONFIG:Release>:/bigobj>          # headroom for large generated/TMP-heavy TUs

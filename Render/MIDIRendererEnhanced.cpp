@@ -2816,9 +2816,10 @@ void MIDIRendererEnhanced::UpdateParticles(double deltaTime)
     int keyFirst = config->render.GetKeyFirst();
     int keyLast = config->render.GetKeyLast();
 
-    for (uint8_t id : kbIDs)
+    for (size_t id : kbIDs)
     {
-        if (id < keyFirst || id > keyLast) continue;
+        if (id >= MIDI_KEYS) continue;
+        if ((int)id < keyFirst || (int)id > keyLast) continue;
 
         const auto& key = keyMetas[id];
         float& timer = particleEmissionTimers[id];
@@ -2831,13 +2832,13 @@ void MIDIRendererEnhanced::UpdateParticles(double deltaTime)
 
         if (timer == 0.0f)
         {
-            EmitNoteExplosion(id, keyColor);
+            EmitNoteExplosion((uint8_t)id, keyColor);
         }
 
         timer += deltaTime;
         while (timer >= pSettings.spawnRate)
         {
-            EmitNoteExplosion(id, keyColor);
+            EmitNoteExplosion((uint8_t)id, keyColor);
             timer -= pSettings.spawnRate;
         }
     }
@@ -2872,8 +2873,9 @@ void MIDIRendererEnhanced::RenderFlares(double deltaTime)
     float fadeRate = dt / std::max(rendererSettings.flareFadeDuration, 0.0001f);
 
     size_t flaresToRender = 0;
-    for (uint8_t id : kbIDs)
+    for (size_t id : kbIDs)
     {
+        if (id >= MIDI_KEYS) continue; // see UpdateParticles: don't let id 256 wrap to key 0
         const auto& key = keyMetas[id];
         float target = key.pressed ? 1.0f : 0.0f;
         float& fade = flareFade[id];
@@ -3862,12 +3864,9 @@ void MIDIRendererEnhanced::ResetRenderer()
         timer = 0.0f;
     }
 
-    for (int i = 0; i < kbIDs.size(); i++)
-    {
-        keyboardData[i].pressFactor = 0.0f;
-        keyMetas[i].velocity = 0.0f;
-        flareFade[i] = 0.0f;
-    }
+    for (auto& k : keyboardData) k.pressFactor = 0.0f;
+    for (auto& m : keyMetas) m.velocity = 0.0f;
+    flareFade.fill(0.0f);
 }
 
 void MIDIRendererEnhanced::OnResize(int width, int height)
