@@ -23,7 +23,7 @@ void FontList::ReloadList()
 		if (entry.path().stem().string().starts_with("i18n.")) continue;
 
 		std::string ext = entry.path().extension().string();
-		if (ext != ".ttf" && ext != ".otf") continue;
+		if (!Utils::EqualsIgnoreCase(ext, ".ttf") && !Utils::EqualsIgnoreCase(ext, ".otf")) continue;
 
 		FontEntry fontEntry;
 		fontEntry.name = entry.path().stem().string();

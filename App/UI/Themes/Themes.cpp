@@ -230,7 +230,8 @@ void ThemesList::ReloadThemesList()
     for (const auto& file : std::filesystem::directory_iterator(this->themesPath))
     {
         if (!file.is_regular_file()) continue;
-        if (file.path().filename().extension() != ".yml") continue;
+        const auto& path = file.path();
+        if (!Utils::EqualsIgnoreCase(path.extension().string(), ".yml")) continue;
         std::shared_ptr<AppTheme> parsedTheme = ParseTheme(file.path().string());
         availableThemes.push_back(parsedTheme);
     }

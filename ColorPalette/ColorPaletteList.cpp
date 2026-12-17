@@ -18,9 +18,10 @@ void ColorPaletteList::ReloadList()
 	for (const auto& palette : std::filesystem::directory_iterator("./colors"))
 	{
 		if (!palette.is_regular_file()) continue;
-		if (palette.path().extension().string() != ".png") continue;
+		const auto& path = palette.path();
+		if (!Utils::EqualsIgnoreCase(path.extension().string(), ".png")) continue;
 
-		auto p = LoadPaletteFromImage(palette.path().string());
+		auto p = LoadPaletteFromImage(path.string());
 		palettes.push_back(p);
 	}
 	if (currentPalette >= palettes.size()) currentPalette = palettes.size() - 1;
@@ -38,7 +39,7 @@ void ColorPaletteList::ValidateColorPaletteList()
 	for (const auto& palette : std::filesystem::directory_iterator("./colors"))
 	{
 		if (!palette.is_regular_file()) continue;
-		if (palette.path().extension().string() != ".png") continue;
+		if (!Utils::EqualsIgnoreCase(palette.path().extension().string(), ".png")) continue;
 		numColors++;
 	}
 	if (numColors == 0) CreateDefaultColorPalettes(false);

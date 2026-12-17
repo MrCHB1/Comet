@@ -21,7 +21,7 @@ void Localization::PreloadLanguages()
 	{
 		const auto& path = file.path();
 		if (!Utils::FileExists(path.string())) continue;
-		if (path.extension() != ".json") continue;
+        if (!Utils::EqualsIgnoreCase(path.extension().string(), ".json")) continue;
 
 		std::ifstream file(path, std::ios::in);
 		if (!file.is_open()) continue;
