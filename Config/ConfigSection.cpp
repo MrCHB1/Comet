@@ -45,6 +45,7 @@ float ConfigSection::GetFloat(const std::string& key, float defaultValue) const
 	const std::any* obj = (*this)[key];
 	if (!obj) return defaultValue;
 	if (auto v = std::any_cast<float>(obj)) return *v;
+	if (auto v = std::any_cast<int>(obj)) return static_cast<float>(*v);
 	return defaultValue;
 }
 
