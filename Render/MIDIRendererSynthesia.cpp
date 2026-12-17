@@ -1091,7 +1091,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 #pragma endregion
 		}
 		// split in two to allow colored bar
-		const float barFrac = 3.0f / 11.0f;
+		constexpr float barFrac = 3.0f / 11.0f;
 		const float barSplitHeight = BLACK_KEY_OVERFLOW_PX / (float)height;
 		const float barTopHeight = barPx - barSplitHeight;
 
@@ -1129,7 +1129,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 #pragma region Synthesia 8 Keyboard
 	if (renderSettings.style == SYNTHESIA_8)
 	{
-		const float frac = 1.0f / 7.0f;
+		constexpr float frac = 1.0f / 7.0f;
 		for (int i = keyFirst; i <= keyLast; i++)
 		{
 			if (blackArr[i]) continue;
@@ -1194,7 +1194,7 @@ void MIDIRendererSynthesia::RenderKeyboard()
 			}
 		}
 
-		const float barFrac = 1.0f / 3.0f;
+		constexpr float barFrac = 1.0f / 3.0f;
 		const float barSplitHeight = barFrac * barH;
 
 		ImVec4 barColor = config->render.GetBarColor();
@@ -1347,6 +1347,7 @@ void MIDIRendererSynthesia::RenderNotes()
 	const double noteAreaPx = (double)height * (1.0 - keyboardHeight);
 
 	notesProgram->SetFloat("kbHeight", keyboardHeight);
+	notesProgram->SetInt("nativeColors", renderSettings.useNativeNoteColors ? 1 : 0);
 	notesProgram->SetVec2("texSizeWhite", glm::vec2(noteWhite->width, noteWhite->height));
 	notesProgram->SetVec2("texSizeBlack", glm::vec2(noteBlack->width, noteBlack->height));
 	notesProgram->SetVec2("noteToPx", glm::vec2((float)width, (float)noteAreaPx));
